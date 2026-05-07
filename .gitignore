@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Brainstorming session artifacts (mockups, server state)
+.superpowers/
+
+# Node
+node_modules/
+dist/
+
+# Editor / IDE
+.idea/
+.vscode/
