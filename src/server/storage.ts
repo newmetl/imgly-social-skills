@@ -1,6 +1,7 @@
-import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { nanoid } from "nanoid";
 
 export type Paths = {
   home: string;
@@ -35,8 +36,13 @@ export async function atomicWriteFile(
   opts: { mode?: number } = {},
 ): Promise<void> {
   await mkdir(dirname(target), { recursive: true });
-  const tmp = `${target}.tmp.${process.pid}.${Date.now()}`;
+  const tmp = `${target}.tmp.${process.pid}.${nanoid(8)}`;
   await writeFile(tmp, contents);
-  if (opts.mode != null) await chmod(tmp, opts.mode);
-  await rename(tmp, target);
+  try {
+    if (opts.mode != null) await chmod(tmp, opts.mode);
+    await rename(tmp, target);
+  } catch (err) {
+    await unlink(tmp).catch(() => {});
+    throw err;
+  }
 }
