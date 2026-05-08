@@ -6,6 +6,7 @@ import {
   getTemplate,
   listTemplates,
 } from "./template-service.js";
+import { renderImage } from "./render-service.js";
 import type { Variable } from "../shared/types.js";
 
 export type ToolContent =
@@ -124,6 +125,51 @@ const tools: ToolDef[] = [
       return {
         content: [{ type: "text", text: ok ? `✓ ${id} gelöscht.` : `✗ ${id} nicht gefunden.` }],
       };
+    },
+  },
+  {
+    name: "cesdk_generate_image",
+    description:
+      "Befüllt ein Template mit Text-Werten und Bild-Prompts und rendert das Ergebnis als PNG. " +
+      "text_values und image_prompts müssen zusammen genau die im Template definierten Variablen abdecken.",
+    inputSchema: {
+      type: "object",
+      required: ["templateId", "text_values", "image_prompts"],
+      properties: {
+        templateId: { type: "string" },
+        text_values: { type: "object", additionalProperties: { type: "string" } },
+        image_prompts: { type: "object", additionalProperties: { type: "string" } },
+      },
+    },
+    handler: async (input, ctx) => {
+      const cfg = await loadConfig(ctx.home);
+      try {
+        const result = await renderImage({
+          home: ctx.home,
+          templateId: String(input.templateId),
+          text_values: (input.text_values as Record<string, string>) ?? {},
+          image_prompts: (input.image_prompts as Record<string, string>) ?? {},
+          licenseKey: cfg.licenseKey,
+        });
+        const base64 = Buffer.from(result.bytes).toString("base64");
+        return {
+          content: [
+            { type: "image", data: base64, mimeType: "image/png" },
+            {
+              type: "text",
+              text:
+                `✓ Gerendert\n` +
+                `Datei: ${result.fileName}\n` +
+                `URL: http://localhost:${cfg.httpPort}/asset/${result.fileName}\n` +
+                `Lokal: ${result.filePath}`,
+            },
+          ],
+        };
+      } catch (err) {
+        return {
+          content: [{ type: "text", text: (err as Error).message }],
+        };
+      }
     },
   },
   {
