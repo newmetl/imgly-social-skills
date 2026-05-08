@@ -39,7 +39,7 @@ describe("template service", () => {
 
   itIfLicensed("getTemplate returns details for a known id", async () => {
     const t = await createTemplate({ home, name: "X", licenseKey: license!, httpPort: 51938 });
-    const got = await getTemplate({ home, id: t.id, httpPort: 51938 });
+    const got = await getTemplate({ home, id: t.id, httpPort: 51938, licenseKey: license! });
     expect(got?.id).toBe(t.id);
     expect(got?.name).toBe("X");
   });

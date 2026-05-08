@@ -17,7 +17,7 @@ describe("copyBaseTemplateIfMissing", () => {
     const p = paths(home);
     await copyBaseTemplateIfMissing(p);
     const data = await readFile(p.baseTemplate, "utf8");
-    expect(data).toContain("cesdk-scene");
+    expect(data.startsWith("UBQ1")).toBe(true);
   });
 
   it("is idempotent — does not overwrite an existing file", async () => {
