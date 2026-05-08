@@ -12,5 +12,11 @@ export default [
       parser: tsparser,
       parserOptions: { ecmaVersion: 2022, sourceType: "module" },
     },
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
   },
 ];
