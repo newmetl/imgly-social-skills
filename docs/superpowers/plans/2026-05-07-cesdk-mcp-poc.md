@@ -2907,34 +2907,47 @@ async function main() {
   if (!license) throw new Error("CESDK_TEST_LICENSE env var required");
 
   const engine = await CreativeEngine.init({ license });
-  await engine.scene.create();
+  try {
+    // Minimal neutral template: instagram square, one full-bleed image
+    // placeholder ("background") and one headline text bound to a {{headline}}
+    // variable. Variable model per spec correction 663fa45:
+    //   text-variables  → {{name}} in text content + engine.variable.setString
+    //   image-variables → named placeholder blocks (NOT engine.variable, that's
+    //                     text-only in @cesdk/node 1.74.0)
+    engine.scene.create();
+    const page = engine.scene.getCurrentPage();
+    if (page == null) throw new Error("scene.create did not produce a page");
+    engine.block.setFloat(page, "width", 1080);
+    engine.block.setFloat(page, "height", 1080);
 
-  // Define a minimal neutral template:
-  // - One page (instagram square)
-  // - One text block linked to a "headline" text variable
-  // - One image block linked to a "background" image variable, sized to fill the page
-  // (Adjust block API calls to current CE.SDK Node API.)
-  const page = engine.scene.getCurrentPage();
-  engine.block.setFloat(page!, "width", 1080);
-  engine.block.setFloat(page!, "height", 1080);
+    // Background image-placeholder block.
+    const bg = engine.block.create("graphic");
+    engine.block.setShape(bg, engine.block.createShape("rect"));
+    engine.block.setFill(bg, engine.block.createFill("image"));
+    engine.block.setFloat(bg, "width", 1080);
+    engine.block.setFloat(bg, "height", 1080);
+    engine.block.setName(bg, "background");
+    engine.block.setPlaceholderEnabled(bg, true);
+    engine.block.appendChild(page, bg);
 
-  const bg = engine.block.create("graphic");
-  engine.block.setFloat(bg, "width", 1080);
-  engine.block.setFloat(bg, "height", 1080);
-  engine.block.appendChild(page!, bg);
-  engine.variable.create({ name: "background", type: "image", boundBlock: bg });
+    // Headline text block bound to {{headline}} via the text-variable system.
+    const headline = engine.block.create("text");
+    engine.block.setString(headline, "text/text", "{{headline}}");
+    engine.block.setFloat(headline, "x", 64);
+    engine.block.setFloat(headline, "y", 480);
+    engine.block.setFloat(headline, "width", 952);
+    engine.block.setFloat(headline, "height", 200);
+    engine.block.appendChild(page, headline);
+    // Register the variable so it persists in scene saveToString and shows up
+    // in engine.variable.findAll() on subsequent loadFromString.
+    engine.variable.setString("headline", "");
 
-  const headline = engine.block.create("text");
-  engine.block.setFloat(headline, "x", 64);
-  engine.block.setFloat(headline, "y", 480);
-  engine.block.setFloat(headline, "width", 952);
-  engine.block.setFloat(headline, "height", 200);
-  engine.block.appendChild(page!, headline);
-  engine.variable.create({ name: "headline", type: "string", boundBlock: headline });
-
-  const json = await engine.scene.saveToString();
-  await writeFile("assets/base-template.scene", json, "utf8");
-  console.log("Wrote assets/base-template.scene");
+    const json = await engine.scene.saveToString();
+    await writeFile("assets/base-template.scene", json, "utf8");
+    console.log("Wrote assets/base-template.scene");
+  } finally {
+    engine.dispose?.();
+  }
 }
 
 main().catch((e) => {
@@ -2943,7 +2956,7 @@ main().catch((e) => {
 });
 ```
 
-> **API verification reminder:** `engine.block.create("graphic" | "text")`, `appendChild`, `setFloat`, `engine.variable.create({ name, type, boundBlock })` — exact API per CE.SDK Node docs. Adjust on first run.
+> **API verified against `@cesdk/node` 1.74.0:** `scene.create()` (sync, returns DesignBlockId), `block.create("graphic"|"text")`, `createShape("rect")`+`setShape`, `createFill("image")`+`setFill`, `setFloat(id, "width"|"height"|"x"|"y", n)`, `setName`, `setPlaceholderEnabled`, `setString(textBlock, "text/text", value)`, `appendChild`, `variable.setString` (the only way to register a text variable — VariableAPI has no `create` and no concept of `boundBlock`; it's text-only). Image slots are surfaced via `block.findAllPlaceholders()` + `block.getName()`, matching what `template-service.ts:readVariables` and `render-service.ts` already consume.
 
 - [ ] **Step 2: Run the script**
 
