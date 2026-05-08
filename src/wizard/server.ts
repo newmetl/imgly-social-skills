@@ -1,10 +1,55 @@
 import { createServer, IncomingMessage } from "node:http";
-import { readFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
 import { atomicWriteFile, ensureDirs, paths } from "../server/storage";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const STYLE_CSS = `body { font-family: system-ui, sans-serif; max-width: 480px; margin: 64px auto; padding: 0 16px; color: #222; }
+h1 { font-size: 20px; margin-bottom: 8px; }
+form { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+label { font-size: 13px; color: #555; }
+input { padding: 8px 12px; font: inherit; border: 1px solid #ccc; border-radius: 4px; }
+button { padding: 10px 16px; font: inherit; background: #6b46ff; color: white; border: 0; border-radius: 4px; cursor: pointer; }
+#status { margin-top: 16px; color: #333; }
+code { background: #f3f3f7; padding: 1px 4px; border-radius: 3px; }
+`;
+
+const INDEX_HTML = `<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>cesdk-mcp Setup</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>cesdk-mcp Setup</h1>
+      <p>Bitte trage deinen CE.SDK Lizenz-Schlüssel ein. Er wird lokal in <code>~/.cesdk-mcp/config.json</code> gespeichert (0600).</p>
+      <form id="form">
+        <label for="licenseKey">CE.SDK Lizenz-Schlüssel</label>
+        <input id="licenseKey" name="licenseKey" type="password" required autocomplete="off" />
+        <button type="submit">Speichern und fortfahren</button>
+      </form>
+      <div id="status"></div>
+    </main>
+    <script>
+      document.getElementById("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const licenseKey = document.getElementById("licenseKey").value.trim();
+        const res = await fetch("/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ licenseKey }),
+        });
+        const status = document.getElementById("status");
+        if (res.ok) {
+          status.textContent = "✓ Fertig — du kannst dieses Fenster schließen.";
+          document.getElementById("form").remove();
+        } else {
+          status.textContent = "Fehler: " + (await res.text());
+        }
+      });
+    </script>
+  </body>
+</html>
+`;
 
 export type WizardOptions = { home?: string; port: number };
 export type WizardHandle = {
@@ -26,15 +71,13 @@ export async function startWizard(opts: WizardOptions): Promise<WizardHandle> {
   const server = createServer(async (req, res) => {
     try {
       if (req.method === "GET" && req.url === "/setup") {
-        const html = await readFile(join(here, "index.html"), "utf8");
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-        res.end(html);
+        res.end(INDEX_HTML);
         return;
       }
       if (req.method === "GET" && req.url === "/style.css") {
-        const css = await readFile(join(here, "style.css"), "utf8");
         res.writeHead(200, { "Content-Type": "text/css" });
-        res.end(css);
+        res.end(STYLE_CSS);
         return;
       }
       if (req.method === "POST" && req.url === "/save") {
