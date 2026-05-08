@@ -1,0 +1,9 @@
+# Best-effort recipe. Update libs based on actual @cesdk/node failure modes.
+FROM <openclaw-base-image>
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libstdc++6 fontconfig fonts-liberation libfreetype6 && \
+    rm -rf /var/lib/apt/lists/*
+COPY ./your-cesdk-mcp-*.tgz /tmp/cesdk-mcp.tgz
+RUN npm install -g /tmp/cesdk-mcp.tgz
+USER openclaw
