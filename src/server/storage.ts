@@ -1,7 +1,11 @@
-import { chmod, mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { nanoid } from "nanoid";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 export type Paths = {
   home: string;
@@ -45,4 +49,21 @@ export async function atomicWriteFile(
     await unlink(tmp).catch(() => {});
     throw err;
   }
+}
+
+export async function copyBaseTemplateIfMissing(p: Paths): Promise<void> {
+  await ensureDirs(p);
+  if (existsSync(p.baseTemplate)) return;
+  // Walk up from dist/server/ (or src/server/) to package root, then into assets/
+  const candidates = [
+    join(HERE, "..", "..", "assets", "base-template.scene"),
+    join(HERE, "..", "..", "..", "assets", "base-template.scene"),
+  ];
+  for (const c of candidates) {
+    if (existsSync(c)) {
+      await copyFile(c, p.baseTemplate);
+      return;
+    }
+  }
+  throw new Error("base-template.scene asset not found in package");
 }
