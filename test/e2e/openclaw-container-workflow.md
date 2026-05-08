@@ -16,11 +16,10 @@
      <openclaw-image>
    ```
 2. Connect to OpenClaw, prompt:
-   > "Install the `cesdk-mcp` server from the local tarball …"
-3. Open the printed wizard URL on your host browser.
-4. Paste license, submit.
-5. Tell OpenClaw: "Done."
-6. Run the Claude Code workflow steps 5–10 inside OpenClaw.
+   > "Install the `cesdk-mcp` MCP server. Run `npx -y /abs/path/to/the/tarball install --client openclaw`. The command prints a wizard URL and blocks until I finish the browser wizard — just wait for it to exit, then confirm the new tools are registered. Don't ask me anything until the command returns."
+3. Auto-open is skipped inside the container; copy the printed `http://localhost:51937/setup` URL into your host browser.
+4. Paste license, submit. The CLI inside the container exits on its own once the wizard is saved.
+5. Run the Claude Code workflow steps 4–9 inside OpenClaw.
 
 ## Open-question check
 
