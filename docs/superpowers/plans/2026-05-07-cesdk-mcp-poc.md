@@ -1609,11 +1609,21 @@ export async function saveSceneText(opts: TemplateOpts & { id: string; sceneJson
 async function readVariables(file: string, licenseKey: string): Promise<Variable[]> {
   return withEngine(licenseKey, async (engine) => {
     await engine.scene.loadFromString(await readFile(file, "utf8"));
-    const all = engine.variable.findAll(); // returns Variable[]
-    return all.map((name: string) => {
-      const type = engine.variable.getType(name); // expected: "string" | "image"
-      return { name, type: type === "image" ? "image" : "text" } as Variable;
-    });
+
+    // Text-Variablen via CE.SDK-Variable-System (text-only by design).
+    const textNames = engine.variable.findAll();
+    const text: Variable[] = textNames.map((name) => ({ name, type: "text" }));
+
+    // Image-Slots = benannte Image-Placeholder-Blöcke.
+    // Convention: User markiert Image-Block im Editor als Placeholder und vergibt Namen.
+    const placeholders = engine.block.findAllPlaceholders();
+    const image: Variable[] = [];
+    for (const blockId of placeholders) {
+      const name = engine.block.getName(blockId);
+      if (name && name.length > 0) image.push({ name, type: "image" });
+    }
+
+    return [...text, ...image];
   });
 }
 
@@ -1627,7 +1637,7 @@ async function readName(file: string, licenseKey: string): Promise<string> {
 }
 ```
 
-> **API verification reminder:** `engine.variable.findAll()`, `engine.variable.getType()`, `engine.block.setMetadata/getMetadata`, `engine.scene.saveToString()` — exact names per current CE.SDK Node docs. If renamed, adjust here only.
+> **API verified against `@cesdk/node` 1.74.0:** `engine.variable.findAll()` returns `string[]` (text-only). `engine.block.findAllPlaceholders()` + `getName()` covers image placeholders. `setMetadata/getMetadata`, `saveToString/loadFromString` confirmed. There is intentionally no `engine.variable.getType` / `setImage` — that was the source of the spec/plan correction commit immediately preceding this task.
 
 - [ ] **Step 4: Run test to verify pass**
 
@@ -2499,36 +2509,31 @@ git commit -m "feat(pollinations): URL build, fetch with timeout + 1 retry + siz
 
 ```ts
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtemp, mkdir, copyFile, rm, writeFile, readdir } from "node:fs/promises";
+import { mkdtemp, mkdir, copyFile, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setupServer } from "msw/node";
-import { http, HttpResponse } from "msw";
 import { renderImage, ValidationError } from "../../src/server/render-service";
 import { createTemplate } from "../../src/server/template-service";
 
 const license = process.env.CESDK_TEST_LICENSE;
 const itIfLicensed = license ? it : it.skip;
 
-const mswServer = setupServer(
-  http.get("https://image.pollinations.ai/prompt/:rest*", () =>
-    HttpResponse.arrayBuffer(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer, {
-      headers: { "Content-Type": "image/png" },
-    }),
-  ),
-);
+// NOTE: image fetching for `image_prompts` is performed by the CE.SDK engine itself
+// using its native HTTP stack, NOT via node:http/fetch — so MSW cannot intercept it.
+// If/when the base template (Task 19) introduces image placeholders, the licensed
+// test below requires real internet connectivity to image.pollinations.ai. As long
+// as the placeholder asset has no image placeholders, image_prompts stays empty
+// and no external network call happens during the test.
 
 describe("renderImage", () => {
   let home: string;
   beforeEach(async () => {
-    mswServer.listen({ onUnhandledRequest: "bypass" });
     home = await mkdtemp(join(tmpdir(), "render-"));
     await mkdir(join(home, ".cesdk-mcp/templates"), { recursive: true });
     await mkdir(join(home, ".cesdk-mcp/renders"), { recursive: true });
     await copyFile("assets/base-template.scene", join(home, ".cesdk-mcp/base-template.scene"));
   });
   afterEach(async () => {
-    mswServer.close();
     await rm(home, { recursive: true, force: true });
   });
 
@@ -2595,7 +2600,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { atomicWriteFile, paths } from "./storage";
 import { withEngine } from "./engine";
-import { fetchPollinationsImage } from "./pollinations-client";
 
 export class ValidationError extends Error {
   constructor(message: string) { super(message); this.name = "ValidationError"; }
@@ -2628,17 +2632,29 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 
   return withEngine(opts.licenseKey, async (engine) => {
     await engine.scene.loadFromString(sceneJson);
-    const all: string[] = engine.variable.findAll();
-    const types = new Map<string, string>();
-    for (const name of all) types.set(name, engine.variable.getType(name));
 
-    const inputKeys = new Set([...Object.keys(opts.text_values), ...Object.keys(opts.image_prompts)]);
-    const missing = all.filter((n) => !inputKeys.has(n));
-    const unknown = [...inputKeys].filter((k) => !types.has(k));
+    // Discover what the template expects.
+    const textVarNames: string[] = engine.variable.findAll();
+    const imageSlots: { name: string; blockId: number }[] = [];
+    for (const blockId of engine.block.findAllPlaceholders()) {
+      const name = engine.block.getName(blockId);
+      if (name && name.length > 0) imageSlots.push({ name, blockId });
+    }
+    const imageSlotNames = imageSlots.map((s) => s.name);
 
-    if (missing.length || unknown.length) {
+    // Validate input maps against discovered surface.
+    const textKeys = new Set(Object.keys(opts.text_values));
+    const imageKeys = new Set(Object.keys(opts.image_prompts));
+    const missingText = textVarNames.filter((n) => !textKeys.has(n));
+    const missingImage = imageSlotNames.filter((n) => !imageKeys.has(n));
+    const unknownText = [...textKeys].filter((k) => !textVarNames.includes(k));
+    const unknownImage = [...imageKeys].filter((k) => !imageSlotNames.includes(k));
+
+    if (missingText.length || missingImage.length || unknownText.length || unknownImage.length) {
       throw new ValidationError(
-        `Variablen-Mismatch: fehlend=[${missing.join(",")}], unbekannt=[${unknown.join(",")}], erwartet=[${all.join(",")}]`,
+        `Variablen-Mismatch:\n` +
+          `  text fehlend=[${missingText.join(",")}], unbekannt=[${unknownText.join(",")}], erwartet=[${textVarNames.join(",")}]\n` +
+          `  image fehlend=[${missingImage.join(",")}], unbekannt=[${unknownImage.join(",")}], erwartet=[${imageSlotNames.join(",")}]`,
       );
     }
 
@@ -2647,51 +2663,27 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
       engine.variable.setString(name, value);
     }
 
-    // Image variables — fetch concurrently (max 4)
-    const imageEntries = Object.entries(opts.image_prompts);
-    const slotSize = (name: string) => {
-      // Best-effort: ask the engine for the variable's bound block size; fallback 1024.
-      try {
-        const block = engine.variable.getBoundBlock?.(name);
-        if (block) {
-          const w = engine.block.getFloat(block, "width");
-          const h = engine.block.getFloat(block, "height");
-          return { width: Math.max(64, Math.round(w)), height: Math.max(64, Math.round(h)) };
-        }
-      } catch {}
-      return { width: 1024, height: 1024 };
-    };
+    // Image slots — build pollinations URLs, set on each block's image fill.
+    // The engine resolves the URL itself at render time; we don't pre-fetch bytes.
+    // We DO build the pollinations URL with width/height matched to the block frame
+    // so pollinations returns appropriately sized images.
+    const slotByName = new Map(imageSlots.map((s) => [s.name, s.blockId]));
+    const pollinationsUrl = (prompt: string, width: number, height: number) =>
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+      `?width=${width}&height=${height}&nologo=true&model=flux`;
 
-    const fetchOne = async ([name, prompt]: [string, string]) => {
-      const { width, height } = slotSize(name);
-      const png = await fetchPollinationsImage({ prompt, width, height });
-      const blob = new Blob([png], { type: "image/png" });
-      const url = URL.createObjectURL(blob);
-      try {
-        engine.variable.setImage(name, url);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    };
-
-    // 4-way concurrency
-    const queue = [...imageEntries];
-    const workers: Promise<void>[] = [];
-    for (let i = 0; i < Math.min(4, queue.length); i++) {
-      workers.push((async () => {
-        while (queue.length) {
-          const next = queue.shift();
-          if (!next) break;
-          await fetchOne(next);
-        }
-      })());
+    for (const [name, prompt] of Object.entries(opts.image_prompts)) {
+      const blockId = slotByName.get(name)!; // validated above
+      const w = Math.max(64, Math.round(engine.block.getFrameWidth(blockId)) || 1024);
+      const h = Math.max(64, Math.round(engine.block.getFrameHeight(blockId)) || 1024);
+      const fill = engine.block.getFill(blockId);
+      engine.block.setString(fill, "fill/image/imageFileURI", pollinationsUrl(prompt, w, h));
     }
-    await Promise.all(workers);
 
     // Render
     const page = engine.scene.getCurrentPage();
     if (page == null) throw new RenderError("Scene hat keine Page");
-    const blob = await engine.block.export(page, "image/png");
+    const blob = await engine.block.export(page, { mimeType: "image/png" });
     const bytes = new Uint8Array(await blob.arrayBuffer());
 
     const fileName = `${opts.templateId}-${Date.now()}.png`;
@@ -2703,7 +2695,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 }
 ```
 
-> **API verification reminder:** `engine.variable.setImage`, `engine.variable.getBoundBlock`, `engine.block.getFloat(block, "width")`, `engine.block.export(page, "image/png")`, `engine.scene.getCurrentPage()` — verify against `@cesdk/node` docs. The `URL.createObjectURL`/`Blob` path may need to be replaced with a buffer-based asset registration if the Node engine doesn't accept blob URLs.
+> **API verified against `@cesdk/node` 1.74.0:** `findAllPlaceholders/findByName/getName/getFill/getFrameWidth/getFrameHeight`, `setString(fill, "fill/image/imageFileURI", url)`, `export(block, { mimeType })`, `getCurrentPage()`. No `engine.variable.setImage` exists — image fills are set via `block.setString` on the fill block. The Pollinations URL is set directly; the engine fetches it at render time (no pre-fetch + asset round-trip needed). `fetchPollinationsImage(...)` is therefore not used in the render path itself — it's still useful for test-time mocking / connectivity probes (Task 16) but the critical path for image setting is now URL-based.
 
 - [ ] **Step 4: Run test to verify pass**
 
@@ -3384,7 +3376,7 @@ These remain implementation-time investigations:
 
 - **CE.SDK-Node Linux/Container deps** — verify in Task 23, update Dockerfile recipe.
 - **OpenClaw MCP registration path** — verify in Task 21.
-- **Exact CE.SDK API names** — `engine.variable.findAll`, `getType`, `setString`, `setImage`, `getBoundBlock`; `engine.scene.saveToString/loadFromString`; `engine.block.export`. Adjust Tasks 10, 11, 17, 19 in place if differing.
+- **Exact CE.SDK API names** — verified against `@cesdk/node` 1.74.0 (2026-05-08, before Task 11): Tasks 10/11/17 use `variable.findAll/setString` (text-only), `block.findAllPlaceholders/findByName/getName/getFill/getFrameWidth/getFrameHeight/setString/setMetadata/getMetadata/export({mimeType})`, `scene.loadFromString/saveToString/getCurrentPage`. No `variable.getType/setImage`/`getBoundBlock` exist — image fills set via `block.setString(fill, "fill/image/imageFileURI", url)`. Re-confirm at Task 19 (real base-template export) and Task 22 (smoke test).
 - **`@cesdk/cesdk-js` extension API** — `cesdk.ui.unstable_*` may be renamed/stable; adjust Task 15.
 - **Final npm package scope/name** — currently `@your/cesdk-mcp` placeholder.
 

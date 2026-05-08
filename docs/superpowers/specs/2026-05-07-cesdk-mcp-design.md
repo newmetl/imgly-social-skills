@@ -146,7 +146,7 @@ type GenerateImageInput = {
 
 Zwei flache String-Maps statt diskriminierter Union — LLM-freundlich, keine "exactly-one-of"-Constraints.
 
-**Validierung:** Beide Maps zusammen müssen für *jede* im Template definierte Variable genau einen Eintrag haben. Server-Fehler mit präzisem Diff bei Mismatch.
+**Validierung:** Beide Maps zusammen müssen das Template vollständig abdecken: jede Text-Variable (aus `engine.variable.findAll()`) genau ein Eintrag in `text_values`; jeder benannte Image-Placeholder (aus `engine.block.findAllPlaceholders()` + `getName()`) genau ein Eintrag in `image_prompts`. Server-Fehler mit präzisem Diff bei Mismatch.
 
 ### Beispiel-Tool-Call
 
@@ -198,7 +198,11 @@ cesdk_generate_image({
   - `cesdk-mcp/name`
   - `cesdk-mcp/createdAt`
   - `cesdk-mcp/version`
-- **Variablen NICHT separat verwaltet.** Single-source-of-truth = das CE.SDK-Variable-System (`engine.variable.findAll()`). Variablen werden bei jedem Tool-Call frisch aus der Scene gelesen.
+- **Variablen NICHT separat verwaltet.** Single-source-of-truth ist die Scene-Datei selbst, gelesen über zwei CE.SDK-Mechanismen:
+  - **Text-Variablen** = CE.SDK-Variable-System: `engine.variable.findAll()` (gibt Namen-Liste zurück), `setString(name, value)`, `getString(name)`. Im Scene als `{{name}}`-Placeholder in Text-Blöcken.
+  - **Image-Slots** = benannte Image-Placeholder-Blöcke: `engine.block.findAllPlaceholders()` + `engine.block.getName(blockId)`. Befüllt über `engine.block.setString(engine.block.getFill(block), "fill/image/imageFileURI", url)`.
+
+  Beides wird bei jedem Tool-Call frisch aus der Scene gelesen.
 - **Renders sind unveränderlich.** Atomic write via `tmp` + rename. Beim `cesdk_delete_template` bleiben Renders liegen (User-Historie).
 
 ### Server-Start-Validierung
@@ -220,9 +224,9 @@ KISS-Linie: `@cesdk/cesdk-js` mit weitgehend Default-Konfiguration; minimale Cus
 
 - Scene anzeigen, Zoom/Pan (CE.SDK-Default)
 - Block-Selektion → Properties (CE.SDK-Default)
-- **Text-/Bild-Variablen anlegen, benennen, mit Blöcken verknüpfen** (CE.SDK-Variable-System, kein Custom-UI)
+- **Text-Variablen anlegen, benennen, mit Text-Blöcken verknüpfen** (CE.SDK-Variable-System, kein Custom-UI)
+- **Bild-Slots = benannte Image-Placeholder.** User markiert einen Image-Block über die CE.SDK-Default-UI als Placeholder und vergibt einen Namen — beides Standard-CE.SDK-Funktionen, kein Custom-UI
 - **Logos und statische Bilder hinzufügen** über CE.SDK Asset-Library / Upload
-- **Hintergrundbild als Variable** durch User-Markierung (semantische Konvention; technisch normale Image-Variable)
 - Speichern: CE.SDK `onSave`-Hook → `POST /scene/{id}`
 - **Eine einzige Custom-Erweiterung:** ein "Templates"-Dock-Eintrag, der eine Liste aller Templates aus `GET /api/templates` zeigt; Klick auf Eintrag → `window.location.href = "/edit/{id}"`.
 
@@ -257,16 +261,18 @@ Wizard schreibt Key → `config.json` (0600) → Server liest beim HTML-Renderin
 ## 7. Render-Pipeline
 
 ```
-① Tool-Input validieren (templateId existiert, Variablen vollständig)
+① Tool-Input validieren (templateId existiert, Text-Vars + Image-Slots vollständig)
 ② Mutex acquire (single Engine, sequenziell)
 ③ Engine: Scene laden  →  engine.scene.loadFromString(...)
 ④ Text-Variablen setzen  →  engine.variable.setString(name, value)
-⑤ Bild-Variablen befüllen (parallel, max 4 concurrent):
-     fetch("https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt)
-           + "?width=W&height=H&nologo=true&model=flux", { timeout: 30s, retry: 1 })
-     → PNG-Bytes als Asset in Engine laden
-     → engine.variable.setImage(name, assetId)
-⑥ Render  →  engine.block.export(pageBlock, "image/png")
+⑤ Image-Slots befüllen (parallel, max 4 concurrent):
+     URL bauen: https://image.pollinations.ai/prompt/<urlencoded>?width=W&height=H&nologo=true&model=flux
+       Maße aus engine.block.getFrameWidth/getFrameHeight (Fallback 1024×1024)
+     block = engine.block.findByName(name)[0]
+     fill  = engine.block.getFill(block)
+     engine.block.setString(fill, "fill/image/imageFileURI", pollinationsUrl)
+     (kein Asset-Round-Trip — die Engine resolved die URL beim Render selbst)
+⑥ Render  →  engine.block.export(pageBlock, { mimeType: "image/png" })
 ⑦ Persistieren  →  renders/<templateId>-<unixMs>.png  (tmp+rename)
 ⑧ Mutex release
 ⑨ Output: { image-content (base64) + text-content (URL + Pfad) }
@@ -275,9 +281,9 @@ Wizard schreibt Key → `config.json` (0600) → Server liest beim HTML-Renderin
 ### Pollinations-Aufruf
 
 - URL: `https://image.pollinations.ai/prompt/<urlencoded>?width=W&height=H&nologo=true&model=flux`
-- Maße aus Variable-Slot (Fallback 1024×1024)
-- Timeout 30 s, 1× Retry mit 2 s Backoff
-- Response-Größenlimit 8 MB
+- Maße aus dem Block-Frame des Image-Slots (`engine.block.getFrameWidth/getFrameHeight`); Fallback 1024×1024
+- Engine fetched die URL selbst beim Render — Server muss das PNG nicht vorher herunterladen
+- Timeout 30 s, 1× Retry mit 2 s Backoff (gilt nur, wenn der Server die URL vorab pingen will, z. B. zur Reachability-Prüfung; im PoC nicht zwingend)
 - Keine Auth
 
 ### Engine-Lebenszyklus
@@ -406,4 +412,4 @@ Damit das PoC als "fertig" zählt, muss Folgendes durchlaufen:
 - **Endgültiger npm-Paketname** — die Spec verwendet `@your/cesdk-mcp` als Platzhalter. Wahl des Scope/Namens steht zu Beginn der Implementierung an (z. B. `@imgly/cesdk-mcp`, sofern abgestimmt mit IMG.LY).
 - **CE.SDK-Node-System-Dependencies in Linux/Container** (siehe Sektion 8). Während Implementierung zu klären, ggf. Dockerfile-Recipe in Doku ergänzen.
 - **OpenClaw-MCP-Config-Write-Pfad** — Wo genau registrieren wir den MCP-Server in OpenClaw? Während Implementierung verifizieren (Docs unklar).
-- **CE.SDK-Variable-API-Genauigkeit** — Konkrete API-Namen (`engine.variable.setString`, `engine.variable.setImage`, Asset-Loading-Pfade) während Render-Implementierung gegen aktuelle CE.SDK-Doku verifizieren.
+- **CE.SDK-API-Genauigkeit** — verifiziert gegen `@cesdk/node` 1.74.0 (2026-05-08): Text-Variablen via `engine.variable.findAll/setString`; Image-Slots via `block.findAllPlaceholders/findByName/getName/getFill` + `setString(fill, "fill/image/imageFileURI", url)`. Pollinations-URL wird direkt von der Engine resolved (kein Pre-Fetch + Asset-Round-Trip nötig). Wird im Smoke-Test (Task 22) endgültig bestätigt.
