@@ -1,5 +1,9 @@
 import { writeClaudeCodeConfig, writeOpenClawConfig } from "../server/client-config-writer.js";
 import { startWizard } from "../wizard/server.js";
+import {
+  openBrowserBestEffort,
+  type OpenBrowserResult,
+} from "./open-browser.js";
 
 export type InstallArgs = {
   client: "claude-code" | "openclaw";
@@ -8,18 +12,31 @@ export type InstallArgs = {
   log?: (msg: string) => void;
   serverCommand: string;
   serverArgs: string[];
+  openBrowser?: (url: string) => OpenBrowserResult;
 };
 
 export async function runInstall(args: InstallArgs): Promise<void> {
   const log = args.log ?? ((m) => console.log(m));
-  log("Starting setup wizard …");
+  const openBrowser = args.openBrowser ?? openBrowserBestEffort;
 
   const { url, waitForCompletion, stop } = await startWizard({
     home: args.home,
     port: args.port ?? 51937,
   });
-  log(`Setup wizard is running at ${url}/setup`);
-  log("Please open it in your browser, complete the wizard, I'll wait here.");
+  const setupUrl = `${url}/setup`;
+
+  log("Setup wizard is running at:");
+  log("");
+  log(`    ${setupUrl}`);
+  log("");
+
+  const open = openBrowser(setupUrl);
+  log(
+    open.attempted
+      ? "Opening it in your browser…"
+      : "Open this URL on your host machine's browser.",
+  );
+  log("Waiting for the wizard to finish.");
 
   try {
     await waitForCompletion;
@@ -46,7 +63,8 @@ export async function runInstall(args: InstallArgs): Promise<void> {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const clientArg = process.argv.indexOf("--client");
   const rawClient = clientArg >= 0 ? process.argv[clientArg + 1] : undefined;
-  const client: "claude-code" | "openclaw" = rawClient === "openclaw" ? "openclaw" : "claude-code";
+  const client: "claude-code" | "openclaw" =
+    rawClient === "openclaw" ? "openclaw" : "claude-code";
   const here = new URL("./", import.meta.url).pathname;
   await runInstall({
     client,
