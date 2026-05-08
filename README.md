@@ -4,21 +4,17 @@ Locally installable MCP server that lets AI agents (Claude Code, OpenClaw) creat
 
 ## Install
 
-You'll need a CE.SDK license key (trial keys work — get one at <TBD: img.ly trial URL>).
+You'll need a CE.SDK license key — trial keys work, get one at <TBD: img.ly trial URL>.
 
-In your AI client (Claude Code Terminal or Desktop, or OpenClaw), send this:
+**1. Paste this into your AI client** (Claude Code Terminal or Desktop, or OpenClaw):
 
-> Install the `cesdk-mcp` MCP server. Run `npx -y cesdk-mcp install --client <CLIENT>`,
-> substituting `<CLIENT>` with `claude-code` if you are Claude Code, or `openclaw`
-> if you are OpenClaw. The command prints a wizard URL and blocks until I finish
-> the browser wizard — just wait for it to exit, then confirm the new tools are
-> registered. Don't ask me anything until the command returns.
+> Clone https://github.com/newmetl/imgly-social-skills.git, cd into it, then follow `SETUP.md` exactly. Send me the wizard URL when it appears; don't ask me anything else.
 
-What happens:
+**2. Paste your license key** into the wizard URL the AI sends you, click **Save**. The wizard closes itself.
 
-1. The AI runs the install command and shows you a clickable wizard URL (and tries to open your browser automatically).
-2. You open the URL, paste your license key, click **Save**. The wizard closes itself.
-3. The command exits. The AI confirms the new tools (`cesdk_create_template`, …) are registered. No client restart needed.
+**3. Use the tools** — `cesdk_create_template`, `cesdk_generate_image`, … — directly in chat. No client restart needed.
+
+The full AI-side install procedure lives in [`SETUP.md`](SETUP.md).
 
 ## OpenClaw in Docker
 
