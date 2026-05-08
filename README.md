@@ -44,3 +44,15 @@ Alles unter `~/.cesdk-mcp/`:
 ## Spec
 
 Vollständiges Design-Dokument: [docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md](docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md)
+
+## Acceptance Walk-through
+
+A run that satisfies all acceptance criteria from the spec:
+
+1. Run `npm run build && npm pack` to produce a tarball.
+2. Follow [test/e2e/claude-code-workflow.md](test/e2e/claude-code-workflow.md) — full happy path.
+3. Follow [test/e2e/openclaw-container-workflow.md](test/e2e/openclaw-container-workflow.md) — same workflow, OpenClaw in Docker.
+4. Run `npm run test` — all unit + integration + security tests pass.
+5. Run `cesdk_open_settings`, change the license, generate an image again — confirms re-config.
+
+If any step fails for OpenClaw due to native dependencies, see the open-questions section in the spec and update the Dockerfile recipe.
