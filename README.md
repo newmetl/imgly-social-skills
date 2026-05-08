@@ -8,7 +8,9 @@ You'll need a CE.SDK license key — trial keys work, get one at <TBD: img.ly tr
 
 **1. Paste this into your AI client** (Claude Code Terminal or Desktop, or OpenClaw):
 
-> Clone https://github.com/newmetl/imgly-social-skills.git, cd into it, then follow `SETUP.md` exactly. Send me the wizard URL when it appears; don't ask me anything else.
+```
+Clone https://github.com/newmetl/imgly-social-skills.git, cd into it, then follow SETUP.md exactly. Send me the wizard URL when it appears; don't ask me anything else.
+```
 
 **2. Paste your license key** into the wizard URL the AI sends you, click **Save**. The wizard closes itself.
 
