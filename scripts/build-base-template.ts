@@ -7,11 +7,9 @@ async function main() {
 
   const engine = await CreativeEngine.init({ license });
   try {
-    engine.scene.create();
+    engine.scene.create("Free", { page: { size: { width: 1080, height: 1080 } } });
     const page = engine.scene.getCurrentPage();
     if (page == null) throw new Error("scene.create did not produce a page");
-    engine.block.setFloat(page, "width", 1080);
-    engine.block.setFloat(page, "height", 1080);
 
     const bg = engine.block.create("graphic");
     engine.block.setShape(bg, engine.block.createShape("rect"));
