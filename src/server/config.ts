@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { paths } from "./storage";
-import type { Config } from "../shared/types";
+import { paths } from "./storage.js";
+import type { Config } from "../shared/types.js";
 
 export class ConfigError extends Error {
   constructor(message: string) {

@@ -1,5 +1,5 @@
-import { writeClaudeCodeConfig, writeOpenClawConfig } from "../server/client-config-writer";
-import { startWizard } from "../wizard/server";
+import { writeClaudeCodeConfig, writeOpenClawConfig } from "../server/client-config-writer.js";
+import { startWizard } from "../wizard/server.js";
 
 export type InstallArgs = {
   client: "claude-code" | "openclaw";

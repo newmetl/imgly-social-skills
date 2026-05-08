@@ -1,10 +1,10 @@
 import { readdir, readFile, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { newTemplateId } from "../shared/id";
-import type { TemplateInfo, Variable } from "../shared/types";
-import { atomicWriteFile, copyBaseTemplateIfMissing, paths } from "./storage";
-import { withEngine } from "./engine";
+import { newTemplateId } from "../shared/id.js";
+import type { TemplateInfo, Variable } from "../shared/types.js";
+import { atomicWriteFile, copyBaseTemplateIfMissing, paths } from "./storage.js";
+import { withEngine } from "./engine.js";
 
 export type TemplateOpts = { home?: string; httpPort: number; licenseKey?: string };
 

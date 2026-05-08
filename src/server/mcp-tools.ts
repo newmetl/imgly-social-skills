@@ -1,12 +1,12 @@
-import { startWizard } from "../wizard/server";
-import { loadConfig } from "./config";
+import { startWizard } from "../wizard/server.js";
+import { loadConfig } from "./config.js";
 import {
   createTemplate,
   deleteTemplate,
   getTemplate,
   listTemplates,
-} from "./template-service";
-import type { Variable } from "../shared/types";
+} from "./template-service.js";
+import type { Variable } from "../shared/types.js";
 
 export type ToolContent =
   | { type: "text"; text: string }

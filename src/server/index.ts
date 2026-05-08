@@ -1,10 +1,10 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { copyBaseTemplateIfMissing, paths } from "./storage";
-import { callTool, listTools } from "./mcp-tools";
-import { startHttpServer } from "./http-server";
-import { loadConfig } from "./config";
+import { copyBaseTemplateIfMissing, paths } from "./storage.js";
+import { callTool, listTools } from "./mcp-tools.js";
+import { startHttpServer } from "./http-server.js";
+import { loadConfig } from "./config.js";
 
 async function main() {
   const p = paths();

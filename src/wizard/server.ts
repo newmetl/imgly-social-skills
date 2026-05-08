@@ -1,5 +1,5 @@
 import { createServer, IncomingMessage } from "node:http";
-import { atomicWriteFile, ensureDirs, paths } from "../server/storage";
+import { atomicWriteFile, ensureDirs, paths } from "../server/storage.js";
 
 const STYLE_CSS = `body { font-family: system-ui, sans-serif; max-width: 480px; margin: 64px auto; padding: 0 16px; color: #222; }
 h1 { font-size: 20px; margin-bottom: 8px; }

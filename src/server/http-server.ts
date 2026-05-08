@@ -2,10 +2,10 @@ import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { paths } from "./storage";
-import { loadConfig } from "./config";
-import { listTemplates, loadSceneText, saveSceneText } from "./template-service";
-import { renderEditorHtml } from "./editor-html";
+import { paths } from "./storage.js";
+import { loadConfig } from "./config.js";
+import { listTemplates, loadSceneText, saveSceneText } from "./template-service.js";
+import { renderEditorHtml } from "./editor-html.js";
 
 export type HttpHandle = {
   url: string;
