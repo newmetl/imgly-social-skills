@@ -22,8 +22,8 @@ async function main() {
 
     const headline = engine.block.create("text");
     engine.block.setString(headline, "text/text", "{{headline}}");
-    engine.block.setFloat(headline, "x", 64);
-    engine.block.setFloat(headline, "y", 480);
+    engine.block.setFloat(headline, "position/x", 64);
+    engine.block.setFloat(headline, "position/y", 480);
     engine.block.setFloat(headline, "width", 952);
     engine.block.setFloat(headline, "height", 200);
     engine.block.appendChild(page, headline);
