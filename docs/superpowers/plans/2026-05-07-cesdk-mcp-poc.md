@@ -2626,8 +2626,9 @@ Expected: failures.
 ```ts
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { atomicWriteFile, paths } from "./storage";
-import { withEngine } from "./engine";
+import { atomicWriteFile, paths } from "./storage.js";
+import { withEngine } from "./engine.js";
+import { buildPollinationsUrl } from "./pollinations-client.js";
 
 export class ValidationError extends Error {
   constructor(message: string) { super(message); this.name = "ValidationError"; }
@@ -2691,21 +2692,22 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
       engine.variable.setString(name, value);
     }
 
-    // Image slots — build pollinations URLs, set on each block's image fill.
-    // The engine resolves the URL itself at render time; we don't pre-fetch bytes.
-    // We DO build the pollinations URL with width/height matched to the block frame
+    // Image slots — build pollinations URLs (Task 16's buildPollinationsUrl), set
+    // on each block's image fill. The engine resolves the URL itself at render
+    // time; we don't pre-fetch bytes. Width/height are matched to the block frame
     // so pollinations returns appropriately sized images.
     const slotByName = new Map(imageSlots.map((s) => [s.name, s.blockId]));
-    const pollinationsUrl = (prompt: string, width: number, height: number) =>
-      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-      `?width=${width}&height=${height}&nologo=true&model=flux`;
 
     for (const [name, prompt] of Object.entries(opts.image_prompts)) {
       const blockId = slotByName.get(name)!; // validated above
-      const w = Math.max(64, Math.round(engine.block.getFrameWidth(blockId)) || 1024);
-      const h = Math.max(64, Math.round(engine.block.getFrameHeight(blockId)) || 1024);
+      const width = Math.max(64, Math.round(engine.block.getFrameWidth(blockId)) || 1024);
+      const height = Math.max(64, Math.round(engine.block.getFrameHeight(blockId)) || 1024);
       const fill = engine.block.getFill(blockId);
-      engine.block.setString(fill, "fill/image/imageFileURI", pollinationsUrl(prompt, w, h));
+      engine.block.setString(
+        fill,
+        "fill/image/imageFileURI",
+        buildPollinationsUrl({ prompt, width, height }),
+      );
     }
 
     // Render
@@ -2723,7 +2725,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 }
 ```
 
-> **API verified against `@cesdk/node` 1.74.0:** `findAllPlaceholders/findByName/getName/getFill/getFrameWidth/getFrameHeight`, `setString(fill, "fill/image/imageFileURI", url)`, `export(block, { mimeType })`, `getCurrentPage()`. No `engine.variable.setImage` exists — image fills are set via `block.setString` on the fill block. The Pollinations URL is set directly; the engine fetches it at render time (no pre-fetch + asset round-trip needed). `fetchPollinationsImage(...)` is therefore not used in the render path itself — it's still useful for test-time mocking / connectivity probes (Task 16) but the critical path for image setting is now URL-based.
+> **API verified against `@cesdk/node` 1.74.0:** `findAllPlaceholders/getName/getFill/getFrameWidth/getFrameHeight`, `setString(fill, "fill/image/imageFileURI", url)`, `export(block, { mimeType })`, `getCurrentPage()`. No `engine.variable.setImage` exists — image fills are set via `block.setString` on the fill block. The Pollinations URL is set directly; the engine fetches it at render time (no pre-fetch + asset round-trip needed). URL construction is delegated to `buildPollinationsUrl` from `pollinations-client.ts` (Task 16) so encoding rules live in one place.
 
 - [ ] **Step 4: Run test to verify pass**
 
