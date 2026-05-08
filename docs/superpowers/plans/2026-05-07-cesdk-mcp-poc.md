@@ -3056,47 +3056,76 @@ git commit -m "docs: README with canonical install prompt and tool reference"
 - Modify: `src/server/client-config-writer.ts`
 - Create: `test/server/openclaw-config.test.ts` (best-effort)
 
-> **Implementation note:** OpenClaw documentation does not publicly specify the exact MCP-server registration path. Two paths to verify on a real OpenClaw install:
-> 1. Look in OpenClaw's CLI: `openclaw skills add --mcp <name> --command <cmd> --args <args>` or similar.
-> 2. Inspect OpenClaw's filesystem under `~/.openclaw/` (or `/workspace/.openclaw/` in container) for an MCP/skills config file. Likely location: `~/.openclaw/skills.json` or `~/.openclaw/config/mcp-servers.json`.
+> **Implementation note (verified on OpenClaw 2026.5.6, 2026-05-08 against `openclaw-openclaw-gateway-1` container):** OpenClaw ships a first-class `mcp` subcommand. `openclaw mcp set <name> <jsonObject>` is the official write path. The JSON object shape is `{"command":"...","args":[...]}`, exactly matching `writeClaudeCodeConfig`'s `{command, args}` value. Storage is `$HOME/.openclaw/openclaw.json` (mode 0600). No file editing — shelling out to the CLI is the right approach.
 
-- [ ] **Step 1: Verify OpenClaw config path**
-
-Run an OpenClaw instance (host or container), inspect:
-
-```bash
-openclaw --help 2>&1 | grep -i mcp || true
-ls -la ~/.openclaw/ 2>/dev/null || true
-docker exec <openclaw-container> ls -la /workspace/.openclaw/ 2>/dev/null || true
-```
-
-Document the actual file path / CLI syntax in the open-questions section of the spec.
-
-- [ ] **Step 2: Implement based on findings**
+- [ ] **Step 1: Implement via `openclaw mcp set`**
 
 Replace the stub in `src/server/client-config-writer.ts`:
 
 ```ts
+import { spawn } from "node:child_process";
+
 export async function writeOpenClawConfig(cfg: ClientConfig): Promise<void> {
-  // Choose ONE of these paths based on Step 1 verification:
-  //
-  // Path A (CLI): spawn openclaw with arguments
-  // const { spawn } = await import("node:child_process");
-  // await new Promise((resolve, reject) => {
-  //   const p = spawn("openclaw", ["skills", "add-mcp", "cesdk-mcp",
-  //     "--command", cfg.command, "--args", cfg.args.join(" ")], { stdio: "inherit" });
-  //   p.on("exit", (code) => code === 0 ? resolve(undefined) : reject(new Error(`openclaw exit ${code}`)));
-  // });
-  //
-  // Path B (file edit): merge into ~/.openclaw/<file>.json
-  // const dir = join(cfg.home, ".openclaw");
-  // const file = join(dir, "mcp-servers.json"); // or actual filename
-  // ... (analogous to writeClaudeCodeConfig)
-  throw new Error("Update writeOpenClawConfig with verified path/command from Step 1.");
+  const value = JSON.stringify({ command: cfg.command, args: cfg.args });
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn("openclaw", ["mcp", "set", "cesdk-mcp", value], {
+      stdio: "inherit",
+      env: { ...process.env, HOME: cfg.home },
+    });
+    p.on("error", reject);
+    p.on("exit", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`openclaw mcp set exited with code ${code}`)),
+    );
+  });
 }
 ```
 
-Pick path A or B; remove the unused branch and the `throw`. Add a focused unit test under `test/server/openclaw-config.test.ts` mirroring the Claude Code pattern (uses temp `home`).
+Notes:
+- `HOME=cfg.home` env override is what makes tests with a temp home directory work — `openclaw` writes to `$HOME/.openclaw/openclaw.json`.
+- `spawn` (not `spawnSync`) for non-blocking event-loop friendliness.
+- `stdio: "inherit"` so the user sees `openclaw`'s output during install (matches the existing wizard log style).
+
+- [ ] **Step 2: Add a focused test**
+
+`test/server/openclaw-config.test.ts`:
+
+```ts
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { writeOpenClawConfig } from "../../src/server/client-config-writer";
+
+const hasOpenclaw = spawnSync("which", ["openclaw"]).status === 0;
+const itIfOpenclaw = hasOpenclaw ? it : it.skip;
+
+describe("writeOpenClawConfig", () => {
+  let home: string;
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "ocfg-"));
+  });
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true });
+  });
+
+  itIfOpenclaw("registers cesdk-mcp via openclaw mcp set", async () => {
+    await writeOpenClawConfig({ home, command: "node", args: ["/path/server.js"] });
+    const file = join(home, ".openclaw/openclaw.json");
+    expect(existsSync(file)).toBe(true);
+    const cfg = JSON.parse(await readFile(file, "utf8"));
+    // OpenClaw's openclaw.json has its own structure; we only assert that the
+    // cesdk-mcp entry showed up *somewhere* serialized in the file.
+    expect(JSON.stringify(cfg)).toContain("cesdk-mcp");
+    expect(JSON.stringify(cfg)).toContain("/path/server.js");
+  });
+});
+```
+
+The test gates on `which openclaw` so CI/dev machines without OpenClaw installed skip cleanly.
 
 - [ ] **Step 3: Run tests**
 
@@ -3104,13 +3133,13 @@ Pick path A or B; remove the unused branch and the `throw`. Add a focused unit t
 npm run test -- test/server/openclaw-config.test.ts
 ```
 
-Expected: passes.
+Expected: passes (or skips if `openclaw` not on PATH).
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add src/server/client-config-writer.ts test/server/openclaw-config.test.ts
-git commit -m "feat(install): OpenClaw MCP registration via verified path"
+git commit -m "feat(install): OpenClaw MCP registration via openclaw mcp set"
 ```
 
 ---
