@@ -2,27 +2,33 @@
 
 Locally installable MCP server that lets AI agents (Claude Code, OpenClaw) create, edit, and render image content from CE.SDK-based templates.
 
-## Installation
+## Install
 
-In your AI client (Claude Code or OpenClaw), prompt:
+You'll need a CE.SDK license key (trial keys work — get one at <TBD: img.ly trial URL>).
 
-> Install the `cesdk-mcp` server. Run `npx -y @your/cesdk-mcp install --client claude-code` (or `--client openclaw`), print the wizard URL, I'll open it and tell you when the wizard is done.
+In your AI client (Claude Code Terminal or Desktop, or OpenClaw), send this:
 
-Steps:
-1. The AI runs the command and gives you a URL (e.g. `http://localhost:51937/setup`).
-2. Open the URL in your browser, enter your CE.SDK license key, click "Save".
-3. The wizard closes automatically. The AI registers the MCP server and reports "done".
-4. You can start using the tools right away — no client restart required.
+> Install the `cesdk-mcp` MCP server. Run `npx -y cesdk-mcp install --client <CLIENT>`,
+> substituting `<CLIENT>` with `claude-code` if you are Claude Code, or `openclaw`
+> if you are OpenClaw. The command prints a wizard URL and blocks until I finish
+> the browser wizard — just wait for it to exit, then confirm the new tools are
+> registered. Don't ask me anything until the command returns.
+
+What happens:
+
+1. The AI runs the install command and shows you a clickable wizard URL (and tries to open your browser automatically).
+2. You open the URL, paste your license key, click **Save**. The wizard closes itself.
+3. The command exits. The AI confirms the new tools (`cesdk_create_template`, …) are registered. No client restart needed.
 
 ## OpenClaw in Docker
 
-If you run OpenClaw in a container, ports `51937` (wizard) and `51938` (editor + asset HTTP) must be mapped:
+If OpenClaw runs in a container, expose two ports so the wizard and editor are reachable from your host browser:
 
 ```bash
 docker run … -p 51937:51937 -p 51938:51938 …
 ```
 
-System dependencies of the CE.SDK Node engine inside the container: see the spec, extend the Dockerfile recipe as needed.
+CE.SDK's Node engine needs extra system libraries on slim base images. A working recipe is in [test/e2e/Dockerfile.openclaw-with-cesdk](test/e2e/Dockerfile.openclaw-with-cesdk).
 
 ## Tools
 
