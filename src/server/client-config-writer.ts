@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { join } from "node:path";
 
 export type ClientConfig = {
@@ -26,10 +27,18 @@ export async function writeClaudeCodeConfig(cfg: ClientConfig): Promise<void> {
   await writeFile(file, JSON.stringify(next, null, 2));
 }
 
-// OpenClaw-equivalent stub. Actual file path/format must be verified
-// during implementation against current OpenClaw docs (see plan §risks).
-export async function writeOpenClawConfig(_cfg: ClientConfig): Promise<void> {
-  throw new Error(
-    "OpenClaw config write not yet implemented — verify location/format against OpenClaw docs",
-  );
+export async function writeOpenClawConfig(cfg: ClientConfig): Promise<void> {
+  const value = JSON.stringify({ command: cfg.command, args: cfg.args });
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn("openclaw", ["mcp", "set", "cesdk-mcp", value], {
+      stdio: "inherit",
+      env: { ...process.env, HOME: cfg.home },
+    });
+    p.on("error", reject);
+    p.on("exit", (code) =>
+      code === 0
+        ? resolve()
+        : reject(new Error(`openclaw mcp set exited with code ${code}`)),
+    );
+  });
 }
