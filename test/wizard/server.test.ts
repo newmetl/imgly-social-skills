@@ -28,7 +28,7 @@ describe("wizard server", () => {
     const res = await fetch(`${url}/setup`);
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain("Lizenz");
+    expect(body).toContain("License");
     expect(body).toContain("<form");
   });
 

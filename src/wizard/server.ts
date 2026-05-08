@@ -12,7 +12,7 @@ code { background: #f3f3f7; padding: 1px 4px; border-radius: 3px; }
 `;
 
 const INDEX_HTML = `<!DOCTYPE html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <title>cesdk-mcp Setup</title>
@@ -21,11 +21,11 @@ const INDEX_HTML = `<!DOCTYPE html>
   <body>
     <main>
       <h1>cesdk-mcp Setup</h1>
-      <p>Bitte trage deinen CE.SDK Lizenz-Schlüssel ein. Er wird lokal in <code>~/.cesdk-mcp/config.json</code> gespeichert (0600).</p>
+      <p>Enter your CE.SDK license key. It will be stored locally in <code>~/.cesdk-mcp/config.json</code> (0600).</p>
       <form id="form">
-        <label for="licenseKey">CE.SDK Lizenz-Schlüssel</label>
+        <label for="licenseKey">CE.SDK License Key</label>
         <input id="licenseKey" name="licenseKey" type="password" required autocomplete="off" />
-        <button type="submit">Speichern und fortfahren</button>
+        <button type="submit">Save and continue</button>
       </form>
       <div id="status"></div>
     </main>
@@ -40,10 +40,10 @@ const INDEX_HTML = `<!DOCTYPE html>
         });
         const status = document.getElementById("status");
         if (res.ok) {
-          status.textContent = "✓ Fertig — du kannst dieses Fenster schließen.";
+          status.textContent = "✓ Done — you can close this window.";
           document.getElementById("form").remove();
         } else {
-          status.textContent = "Fehler: " + (await res.text());
+          status.textContent = "Error: " + (await res.text());
         }
       });
     </script>

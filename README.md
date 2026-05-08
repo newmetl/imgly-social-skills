@@ -1,49 +1,49 @@
 # cesdk-mcp
 
-Lokal installierbarer MCP-Server, der KI-Agenten (Claude Code, OpenClaw) erlaubt, CE.SDK-basierte Templates zu erstellen, zu editieren und Bilder daraus zu generieren.
+Locally installable MCP server that lets AI agents (Claude Code, OpenClaw) create, edit, and render image content from CE.SDK-based templates.
 
 ## Installation
 
-Tippe in deinem KI-Client (Claude Code oder OpenClaw):
+In your AI client (Claude Code or OpenClaw), prompt:
 
-> Installiere den `cesdk-mcp`-Server. Führe `npx -y @your/cesdk-mcp install --client claude-code` (oder `--client openclaw`) aus, drucke die Wizard-URL, ich öffne sie und sage dir, wenn der Wizard durch ist.
+> Install the `cesdk-mcp` server. Run `npx -y @your/cesdk-mcp install --client claude-code` (or `--client openclaw`), print the wizard URL, I'll open it and tell you when the wizard is done.
 
-Schritte:
-1. Die KI führt den Befehl aus und nennt dir eine URL (z. B. `http://localhost:51937/setup`).
-2. Öffne die URL im Browser, gib deinen CE.SDK-Lizenz-Key ein, klick "Speichern".
-3. Wizard schließt sich automatisch. Die KI registriert den MCP-Server und meldet "fertig".
-4. Du kannst direkt loslegen — kein Client-Restart nötig.
+Steps:
+1. The AI runs the command and gives you a URL (e.g. `http://localhost:51937/setup`).
+2. Open the URL in your browser, enter your CE.SDK license key, click "Save".
+3. The wizard closes automatically. The AI registers the MCP server and reports "done".
+4. You can start using the tools right away — no client restart required.
 
 ## OpenClaw in Docker
 
-Falls du OpenClaw containerisiert betreibst, müssen die Ports `51937` (Wizard) und `51938` (Editor + Asset-HTTP) gemappt sein:
+If you run OpenClaw in a container, ports `51937` (wizard) and `51938` (editor + asset HTTP) must be mapped:
 
 ```bash
 docker run … -p 51937:51937 -p 51938:51938 …
 ```
 
-System-Dependencies des CE.SDK-Node-Engines im Container: siehe Spec, ggf. Dockerfile-Recipe ergänzen.
+System dependencies of the CE.SDK Node engine inside the container: see the spec, extend the Dockerfile recipe as needed.
 
 ## Tools
 
-- `cesdk_create_template({ name? })` — Kopie des Basis-Templates, gibt edit-URL zurück.
-- `cesdk_list_templates()` — alle Templates.
-- `cesdk_get_template({ id })` — Detail eines Templates.
-- `cesdk_delete_template({ id })` — löschen (Renders bleiben).
-- `cesdk_generate_image({ templateId, text_values, image_prompts })` — füllt Variablen, rendert PNG, liefert Bild + URL.
-- `cesdk_open_settings()` — Wizard erneut öffnen.
+- `cesdk_create_template({ name? })` — copy of the base template; returns the edit URL.
+- `cesdk_list_templates()` — all templates.
+- `cesdk_get_template({ id })` — details of a template.
+- `cesdk_delete_template({ id })` — delete (renders are retained).
+- `cesdk_generate_image({ templateId, text_values, image_prompts })` — fills variables, renders a PNG, returns image + URL.
+- `cesdk_open_settings()` — re-open the wizard.
 
 ## Storage
 
-Alles unter `~/.cesdk-mcp/`:
-- `config.json` (0600, enthält den Lizenz-Key)
+Everything under `~/.cesdk-mcp/`:
+- `config.json` (0600, contains the license key)
 - `base-template.scene`
 - `templates/{id}.scene`
 - `renders/{id}-{unixMs}.png`
 
 ## Spec
 
-Vollständiges Design-Dokument: [docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md](docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md)
+Full design document: [docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md](docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md)
 
 ## Acceptance Walk-through
 

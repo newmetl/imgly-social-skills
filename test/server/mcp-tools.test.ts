@@ -73,7 +73,7 @@ describe("CRUD tools", () => {
     const c = await callTool({ home, name: "cesdk_create_template", input: { name: "X" } });
     const id = (c.content[0] as { text: string }).text.match(/tpl_[a-z2-7]+/)![0];
     const r = await callTool({ home, name: "cesdk_delete_template", input: { id } });
-    expect((r.content[0] as { text: string }).text).toMatch(/gelöscht/);
+    expect((r.content[0] as { text: string }).text).toMatch(/deleted/);
   });
 });
 

@@ -12,13 +12,13 @@ export function registerTemplatesDock(cesdk: CreativeEditorSDK, apiBase: string)
           r.json(),
         );
         if (list.length === 0) {
-          window.alert("Keine Templates vorhanden.");
+          window.alert("No templates found.");
           return;
         }
         const choice = window.prompt(
           "Templates:\n" +
             list.map((t, i) => `${i + 1}. ${t.name} (${t.id})`).join("\n") +
-            "\n\nNummer eingeben:",
+            "\n\nEnter number:",
         );
         if (!choice) return;
         const idx = Number(choice) - 1;

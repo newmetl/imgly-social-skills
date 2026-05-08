@@ -14,7 +14,7 @@ async function main() {
   const id = window.__CESDK_TEMPLATE_ID__;
   const api = window.__CESDK_API_BASE__;
   if (!license || !id || !api) {
-    document.body.textContent = "Editor-Bootstrap fehlt (license/id/api)";
+    document.body.textContent = "Editor bootstrap missing (license/id/api)";
     return;
   }
 

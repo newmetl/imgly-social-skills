@@ -36,10 +36,10 @@ export async function startHttpServer(opts: { home?: string; port: number }): Pr
       }
 
       if (req.method === "GET" && path.startsWith("/edit/")) {
-        if (!cfg) return text(res, 503, "Lizenz fehlt — bitte Wizard ausführen.");
+        if (!cfg) return text(res, 503, "License missing — please run the wizard.");
         const id = path.replace("/edit/", "");
         if (!existsSync(join(p.templatesDir, `${id}.scene`))) {
-          return text(res, 404, "Template nicht gefunden.");
+          return text(res, 404, "Template not found.");
         }
         const html = await renderEditorHtml({
           templateId: id,

@@ -12,14 +12,14 @@ export type InstallArgs = {
 
 export async function runInstall(args: InstallArgs): Promise<void> {
   const log = args.log ?? ((m) => console.log(m));
-  log("Starte Setup-Wizard …");
+  log("Starting setup wizard …");
 
   const { url, waitForCompletion, stop } = await startWizard({
     home: args.home,
     port: args.port ?? 51937,
   });
-  log(`Setup-Wizard läuft unter ${url}/setup`);
-  log("Bitte im Browser öffnen, fülle den Wizard aus, ich warte hier.");
+  log(`Setup wizard is running at ${url}/setup`);
+  log("Please open it in your browser, complete the wizard, I'll wait here.");
 
   try {
     await waitForCompletion;
@@ -27,7 +27,7 @@ export async function runInstall(args: InstallArgs): Promise<void> {
     await stop();
   }
 
-  log("✓ Wizard abgeschlossen — registriere MCP-Eintrag …");
+  log("✓ Wizard complete — registering MCP entry …");
 
   const writers: Record<InstallArgs["client"], typeof writeClaudeCodeConfig> = {
     "claude-code": writeClaudeCodeConfig,
@@ -39,7 +39,7 @@ export async function runInstall(args: InstallArgs): Promise<void> {
     command: args.serverCommand,
     args: args.serverArgs,
   });
-  log(`✓ Registriert für ${args.client}. Du kannst die Tools jetzt nutzen.`);
+  log(`✓ Registered for ${args.client}. You can use the tools now.`);
 }
 
 // CLI entry point

@@ -110,13 +110,13 @@ async function readVariables(file: string, licenseKey: string): Promise<Variable
   return withEngine(licenseKey, async (engine) => {
     await engine.scene.loadFromString(await readFile(file, "utf8"));
 
-    // Text-Variablen via CE.SDK-Variable-System (text-only by design).
+    // Text variables via the CE.SDK variable system (text-only by design).
     const textNames = engine.variable.findAll();
     const text: Variable[] = textNames.map((name) => ({ name, type: "text" }));
 
-    // Image-Slots = benannte Image-Placeholder-Blöcke. Convention: user marks
-    // image block as placeholder in the editor and gives it a name; both are
-    // standard CE.SDK editor functions.
+    // Image slots = named image placeholder blocks. Convention: user marks
+    // an image block as a placeholder in the editor and gives it a name; both
+    // are standard CE.SDK editor functions.
     const placeholders = engine.block.findAllPlaceholders();
     const image: Variable[] = [];
     for (const blockId of placeholders) {
@@ -132,8 +132,8 @@ async function readName(file: string, licenseKey: string): Promise<string> {
   return withEngine(licenseKey, async (engine) => {
     await engine.scene.loadFromString(await readFile(file, "utf8"));
     const page = engine.scene.getCurrentPage();
-    if (page == null) return "Unbekannt";
+    if (page == null) return "Unknown";
     const name = engine.block.getMetadata(page, META_NAME);
-    return name.length > 0 ? name : "Unbekannt";
+    return name.length > 0 ? name : "Unknown";
   });
 }

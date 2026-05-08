@@ -16,10 +16,10 @@
      <openclaw-image>
    ```
 2. Connect to OpenClaw, prompt:
-   > "Installiere den `cesdk-mcp`-Server aus dem lokalen Tarball …"
+   > "Install the `cesdk-mcp` server from the local tarball …"
 3. Open the printed wizard URL on your host browser.
 4. Paste license, submit.
-5. Tell OpenClaw: "Fertig."
+5. Tell OpenClaw: "Done."
 6. Run the Claude Code workflow steps 5–10 inside OpenClaw.
 
 ## Open-question check

@@ -17,19 +17,19 @@ export async function loadConfig(home?: string): Promise<Config> {
   try {
     raw = await readFile(p.config, "utf8");
   } catch {
-    throw new ConfigError(`config.json fehlt unter ${p.config} — bitte Wizard ausführen.`);
+    throw new ConfigError(`config.json missing at ${p.config} — please run the wizard.`);
   }
 
   let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new ConfigError(`config.json ist nicht parsbar (${p.config}).`);
+    throw new ConfigError(`config.json is not parseable (${p.config}).`);
   }
 
   const licenseKey = String(parsed.licenseKey ?? "").trim();
   if (!licenseKey) {
-    throw new ConfigError("licenseKey fehlt — bitte Wizard erneut ausführen.");
+    throw new ConfigError("licenseKey missing — please run the wizard again.");
   }
 
   return {

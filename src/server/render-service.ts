@@ -36,7 +36,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
   const sceneFile = join(p.templatesDir, `${opts.templateId}.scene`);
   const sceneJson = await readFile(sceneFile, "utf8").catch(() => null);
   if (!sceneJson) {
-    throw new ValidationError(`Template ${opts.templateId} nicht gefunden.`);
+    throw new ValidationError(`Template ${opts.templateId} not found.`);
   }
 
   return withEngine(opts.licenseKey, async (engine) => {
@@ -59,9 +59,9 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 
     if (missingText.length || missingImage.length || unknownText.length || unknownImage.length) {
       throw new ValidationError(
-        `Variablen-Mismatch:\n` +
-          `  text fehlend=[${missingText.join(",")}], unbekannt=[${unknownText.join(",")}], erwartet=[${textVarNames.join(",")}]\n` +
-          `  image fehlend=[${missingImage.join(",")}], unbekannt=[${unknownImage.join(",")}], erwartet=[${imageSlotNames.join(",")}]`,
+        `Variable mismatch:\n` +
+          `  text missing=[${missingText.join(",")}], unknown=[${unknownText.join(",")}], expected=[${textVarNames.join(",")}]\n` +
+          `  image missing=[${missingImage.join(",")}], unknown=[${unknownImage.join(",")}], expected=[${imageSlotNames.join(",")}]`,
       );
     }
 
@@ -83,7 +83,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
     }
 
     const page = engine.scene.getCurrentPage();
-    if (page == null) throw new RenderError("Scene hat keine Page");
+    if (page == null) throw new RenderError("Scene has no page");
     const blob = await engine.block.export(page, { mimeType: "image/png" });
     const bytes = new Uint8Array(await blob.arrayBuffer());
 

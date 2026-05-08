@@ -28,10 +28,10 @@ const tools: ToolDef[] = [
   {
     name: "cesdk_create_template",
     description:
-      "Erstellt ein neues Template als Kopie des Basis-Templates. Optional: name. Gibt id, Variablen, edit-URL zurück.",
+      "Creates a new template as a copy of the base template. Optional: name. Returns id, variables, edit URL.",
     inputSchema: {
       type: "object",
-      properties: { name: { type: "string", description: "Anzeigename des Templates" } },
+      properties: { name: { type: "string", description: "Display name of the template" } },
     },
     handler: async (input, ctx) => {
       const cfg = await loadConfig(ctx.home);
@@ -46,7 +46,7 @@ const tools: ToolDef[] = [
           {
             type: "text",
             text:
-              `✓ Template erstellt\n` +
+              `✓ Template created\n` +
               `id: ${t.id}\n` +
               `name: ${t.name}\n` +
               `variables: ${formatVars(t.variables)}\n` +
@@ -58,7 +58,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_list_templates",
-    description: "Listet alle vorhandenen Templates auf.",
+    description: "Lists all existing templates.",
     inputSchema: { type: "object", properties: {} },
     handler: async (_input, ctx) => {
       const cfg = await loadConfig(ctx.home);
@@ -70,7 +70,7 @@ const tools: ToolDef[] = [
       if (list.length === 0) {
         return {
           content: [
-            { type: "text", text: "Keine Templates vorhanden. cesdk_create_template aufrufen?" },
+            { type: "text", text: "No templates found. Call cesdk_create_template?" },
           ],
         };
       }
@@ -82,7 +82,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_get_template",
-    description: "Liefert Details zu einem Template per id.",
+    description: "Returns details for a template by id.",
     inputSchema: {
       type: "object",
       required: ["id"],
@@ -98,7 +98,7 @@ const tools: ToolDef[] = [
         licenseKey: cfg.licenseKey,
       });
       if (!t) {
-        return { content: [{ type: "text", text: `Template ${id} nicht gefunden.` }] };
+        return { content: [{ type: "text", text: `Template ${id} not found.` }] };
       }
       return {
         content: [
@@ -112,7 +112,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_delete_template",
-    description: "Löscht ein Template per id (Renders bleiben erhalten).",
+    description: "Deletes a template by id (renders are retained).",
     inputSchema: {
       type: "object",
       required: ["id"],
@@ -123,15 +123,15 @@ const tools: ToolDef[] = [
       const id = String(input.id);
       const ok = await deleteTemplate({ home: ctx.home, id, httpPort: cfg.httpPort });
       return {
-        content: [{ type: "text", text: ok ? `✓ ${id} gelöscht.` : `✗ ${id} nicht gefunden.` }],
+        content: [{ type: "text", text: ok ? `✓ ${id} deleted.` : `✗ ${id} not found.` }],
       };
     },
   },
   {
     name: "cesdk_generate_image",
     description:
-      "Befüllt ein Template mit Text-Werten und Bild-Prompts und rendert das Ergebnis als PNG. " +
-      "text_values und image_prompts müssen zusammen genau die im Template definierten Variablen abdecken.",
+      "Fills a template with text values and image prompts and renders the result as PNG. " +
+      "text_values and image_prompts together must cover exactly the variables defined in the template.",
     inputSchema: {
       type: "object",
       required: ["templateId", "text_values", "image_prompts"],
@@ -158,10 +158,10 @@ const tools: ToolDef[] = [
             {
               type: "text",
               text:
-                `✓ Gerendert\n` +
-                `Datei: ${result.fileName}\n` +
+                `✓ Rendered\n` +
+                `File: ${result.fileName}\n` +
                 `URL: http://localhost:${cfg.httpPort}/asset/${result.fileName}\n` +
-                `Lokal: ${result.filePath}`,
+                `Local: ${result.filePath}`,
             },
           ],
         };
@@ -174,7 +174,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_open_settings",
-    description: "Öffnet den Setup-Wizard für die Re-Konfiguration des Lizenz-Keys.",
+    description: "Opens the setup wizard to reconfigure the license key.",
     inputSchema: { type: "object", properties: {} },
     handler: async (_input, ctx) => {
       const cfg = await loadConfig(ctx.home).catch(() => null);
@@ -182,7 +182,7 @@ const tools: ToolDef[] = [
       const { url } = await startWizard({ home: ctx.home, port });
       return {
         content: [
-          { type: "text", text: `Wizard läuft unter ${url}/setup. Öffne den Link im Browser.` },
+          { type: "text", text: `Wizard is running at ${url}/setup. Open the link in your browser.` },
         ],
       };
     },
