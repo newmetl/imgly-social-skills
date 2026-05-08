@@ -428,7 +428,7 @@ describe("wizard server", () => {
     const res = await fetch(`${url}/setup`);
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).toContain("Lizenz");
+    expect(body).toContain("License");
     expect(body).toContain("<form");
   });
 
@@ -471,11 +471,11 @@ Expected: failures (module not found).
   <body>
     <main>
       <h1>cesdk-mcp Setup</h1>
-      <p>Bitte trage deinen CE.SDK Lizenz-Schlüssel ein. Er wird lokal in <code>~/.cesdk-mcp/config.json</code> gespeichert (0600).</p>
+      <p>Enter your CE.SDK license key. It will be stored locally in <code>~/.cesdk-mcp/config.json</code> (0600).</p>
       <form id="form">
-        <label for="licenseKey">CE.SDK Lizenz-Schlüssel</label>
+        <label for="licenseKey">CE.SDK License Key</label>
         <input id="licenseKey" name="licenseKey" type="password" required autocomplete="off" />
-        <button type="submit">Speichern und fortfahren</button>
+        <button type="submit">Save and continue</button>
       </form>
       <div id="status"></div>
     </main>
@@ -490,7 +490,7 @@ Expected: failures (module not found).
         });
         const status = document.getElementById("status");
         if (res.ok) {
-          status.textContent = "✓ Fertig — du kannst dieses Fenster schließen.";
+          status.textContent = "✓ Done — you can close this window.";
           document.getElementById("form").remove();
         } else {
           status.textContent = "Fehler: " + (await res.text());
@@ -840,14 +840,14 @@ export type InstallArgs = {
 
 export async function runInstall(args: InstallArgs): Promise<void> {
   const log = args.log ?? ((m) => console.log(m));
-  log("Starte Setup-Wizard …");
+  log("Starting setup wizard …");
 
   const { url, waitForCompletion, stop } = await startWizard({
     home: args.home,
     port: args.port ?? 51937,
   });
-  log(`Setup-Wizard läuft unter ${url}/setup`);
-  log("Bitte im Browser öffnen, fülle den Wizard aus, ich warte hier.");
+  log(`Setup wizard is running at ${url}/setup`);
+  log("Please open it in your browser, complete the wizard, I'll wait here.");
 
   try {
     await waitForCompletion;
@@ -855,7 +855,7 @@ export async function runInstall(args: InstallArgs): Promise<void> {
     await stop();
   }
 
-  log("✓ Wizard abgeschlossen — registriere MCP-Eintrag …");
+  log("✓ Wizard complete — registering MCP entry …");
 
   const writers: Record<InstallArgs["client"], typeof writeClaudeCodeConfig> = {
     "claude-code": writeClaudeCodeConfig,
@@ -867,7 +867,7 @@ export async function runInstall(args: InstallArgs): Promise<void> {
     command: args.serverCommand,
     args: args.serverArgs,
   });
-  log(`✓ Registriert für ${args.client}. Du kannst die Tools jetzt nutzen.`);
+  log(`✓ Registered for ${args.client}. You can use the tools now.`);
 }
 
 // CLI entry point
@@ -993,19 +993,19 @@ export async function loadConfig(home?: string): Promise<Config> {
   try {
     raw = await readFile(p.config, "utf8");
   } catch (err) {
-    throw new ConfigError(`config.json fehlt unter ${p.config} — bitte Wizard ausführen.`);
+    throw new ConfigError(`config.json missing at ${p.config} — please run the wizard.`);
   }
 
   let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new ConfigError(`config.json ist nicht parsbar (${p.config}).`);
+    throw new ConfigError(`config.json is not parseable (${p.config}).`);
   }
 
   const licenseKey = String(parsed.licenseKey ?? "").trim();
   if (!licenseKey) {
-    throw new ConfigError("licenseKey fehlt — bitte Wizard erneut ausführen.");
+    throw new ConfigError("licenseKey missing — please run the wizard again.");
   }
 
   return {
@@ -1223,7 +1223,7 @@ export type ToolCtx = { home?: string };
 const tools: ToolDef[] = [
   {
     name: "cesdk_open_settings",
-    description: "Öffnet den Setup-Wizard für die Re-Konfiguration des Lizenz-Keys.",
+    description: "Opens the setup wizard to reconfigure the license key.",
     inputSchema: { type: "object", properties: {} },
     handler: async (_input, ctx) => {
       const cfg = await loadConfig(ctx.home).catch(() => null);
@@ -1231,7 +1231,7 @@ const tools: ToolDef[] = [
       const { url } = await startWizard({ home: ctx.home, port });
       return {
         content: [
-          { type: "text", text: `Wizard läuft unter ${url}/setup. Öffne den Link im Browser.` },
+          { type: "text", text: `Wizard is running at ${url}/setup. Open the link in your browser.` },
         ],
       };
     },
@@ -1610,11 +1610,11 @@ async function readVariables(file: string, licenseKey: string): Promise<Variable
   return withEngine(licenseKey, async (engine) => {
     await engine.scene.loadFromString(await readFile(file, "utf8"));
 
-    // Text-Variablen via CE.SDK-Variable-System (text-only by design).
+    // Text variables via the CE.SDK variable system (text-only by design).
     const textNames = engine.variable.findAll();
     const text: Variable[] = textNames.map((name) => ({ name, type: "text" }));
 
-    // Image-Slots = benannte Image-Placeholder-Blöcke.
+    // Image slots = named image placeholder blocks.
     // Convention: User markiert Image-Block im Editor als Placeholder und vergibt Namen.
     const placeholders = engine.block.findAllPlaceholders();
     const image: Variable[] = [];
@@ -1631,8 +1631,8 @@ async function readName(file: string, licenseKey: string): Promise<string> {
   return withEngine(licenseKey, async (engine) => {
     await engine.scene.loadFromString(await readFile(file, "utf8"));
     const page = engine.scene.getCurrentPage();
-    if (page == null) return "Unbekannt";
-    return engine.block.getMetadata(page, META_NAME) ?? "Unbekannt";
+    if (page == null) return "Unknown";
+    return engine.block.getMetadata(page, META_NAME) ?? "Unknown";
   });
 }
 ```
@@ -1708,7 +1708,7 @@ describe("CRUD tools", () => {
     const c = await callTool({ home, name: "cesdk_create_template", input: { name: "X" } });
     const id = (c.content[0] as { text: string }).text.match(/tpl_[a-z2-7]+/)![0];
     const r = await callTool({ home, name: "cesdk_delete_template", input: { id } });
-    expect((r.content[0] as { text: string }).text).toMatch(/gelöscht/);
+    expect((r.content[0] as { text: string }).text).toMatch(/deleted/);
   });
 });
 ```
@@ -1738,7 +1738,7 @@ const tools: ToolDef[] = [
   {
     name: "cesdk_create_template",
     description:
-      "Erstellt ein neues Template als Kopie des Basis-Templates. Optional: name. Gibt id, Variablen, edit-URL zurück.",
+      "Creates a new template as a copy of the base template. Optional: name. Returns id, variables, edit URL.",
     inputSchema: {
       type: "object",
       properties: { name: { type: "string", description: "Anzeigename des Templates" } },
@@ -1786,7 +1786,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_get_template",
-    description: "Liefert Details zu einem Template per id.",
+    description: "Returns details for a template by id.",
     inputSchema: {
       type: "object",
       required: ["id"],
@@ -1797,7 +1797,7 @@ const tools: ToolDef[] = [
       const id = String(input.id);
       const t = await getTemplate({ home: ctx.home, id, httpPort: cfg.httpPort, licenseKey: cfg.licenseKey });
       if (!t) {
-        return { content: [{ type: "text", text: `Template ${id} nicht gefunden.` }] };
+        return { content: [{ type: "text", text: `Template ${id} not found.` }] };
       }
       return {
         content: [
@@ -1811,7 +1811,7 @@ const tools: ToolDef[] = [
   },
   {
     name: "cesdk_delete_template",
-    description: "Löscht ein Template per id (Renders bleiben erhalten).",
+    description: "Deletes a template by id (renders are retained).",
     inputSchema: {
       type: "object",
       required: ["id"],
@@ -1821,19 +1821,19 @@ const tools: ToolDef[] = [
       const cfg = await loadConfig(ctx.home);
       const ok = await deleteTemplate({ home: ctx.home, id: String(input.id), httpPort: cfg.httpPort });
       return {
-        content: [{ type: "text", text: ok ? `✓ ${input.id} gelöscht.` : `✗ ${input.id} nicht gefunden.` }],
+        content: [{ type: "text", text: ok ? `✓ ${input.id} deleted.` : `✗ ${input.id} not found.` }],
       };
     },
   },
   {
     name: "cesdk_open_settings",
-    description: "Öffnet den Setup-Wizard für die Re-Konfiguration.",
+    description: "Opens the setup wizard for reconfiguration.",
     inputSchema: { type: "object", properties: {} },
     handler: async (_input, ctx) => {
       const cfg = await loadConfig(ctx.home).catch(() => null);
       const port = cfg?.wizardPort ?? 51937;
       const { url } = await startWizard({ home: ctx.home, port });
-      return { content: [{ type: "text", text: `Wizard läuft unter ${url}/setup. Öffne den Link im Browser.` }] };
+      return { content: [{ type: "text", text: `Wizard is running at ${url}/setup. Open the link in your browser.` }] };
     },
   },
 ];
@@ -2027,9 +2027,9 @@ export async function startHttpServer(opts: { home?: string; port: number }): Pr
       }
 
       if (req.method === "GET" && path.startsWith("/edit/")) {
-        if (!cfg) return text(res, 503, "Lizenz fehlt — bitte Wizard ausführen.");
+        if (!cfg) return text(res, 503, "License missing — please run the wizard.");
         const id = path.replace("/edit/", "");
-        if (!existsSync(join(p.templatesDir, `${id}.scene`))) return text(res, 404, "Template nicht gefunden.");
+        if (!existsSync(join(p.templatesDir, `${id}.scene`))) return text(res, 404, "Template not found.");
         const html = await renderEditorHtml({
           templateId: id,
           licenseKey: cfg.licenseKey,
@@ -2289,7 +2289,7 @@ async function main() {
   const id = window.__CESDK_TEMPLATE_ID__;
   const api = window.__CESDK_API_BASE__;
   if (!license || !id || !api) {
-    document.body.textContent = "Editor-Bootstrap fehlt (license/id/api)";
+    document.body.textContent = "Editor bootstrap missing (license/id/api)";
     return;
   }
 
@@ -2656,7 +2656,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
   const sceneFile = join(p.templatesDir, `${opts.templateId}.scene`);
   const sceneJson = await readFile(sceneFile, "utf8").catch(() => null);
   if (!sceneJson) {
-    throw new ValidationError(`Template ${opts.templateId} nicht gefunden.`);
+    throw new ValidationError(`Template ${opts.templateId} not found.`);
   }
 
   return withEngine(opts.licenseKey, async (engine) => {
@@ -2681,9 +2681,9 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 
     if (missingText.length || missingImage.length || unknownText.length || unknownImage.length) {
       throw new ValidationError(
-        `Variablen-Mismatch:\n` +
-          `  text fehlend=[${missingText.join(",")}], unbekannt=[${unknownText.join(",")}], erwartet=[${textVarNames.join(",")}]\n` +
-          `  image fehlend=[${missingImage.join(",")}], unbekannt=[${unknownImage.join(",")}], erwartet=[${imageSlotNames.join(",")}]`,
+        `Variable mismatch:\n` +
+          `  text missing=[${missingText.join(",")}], unknown=[${unknownText.join(",")}], expected=[${textVarNames.join(",")}]\n` +
+          `  image missing=[${missingImage.join(",")}], unknown=[${unknownImage.join(",")}], expected=[${imageSlotNames.join(",")}]`,
       );
     }
 
@@ -2712,7 +2712,7 @@ export async function renderImage(opts: RenderOptions): Promise<RenderResult> {
 
     // Render
     const page = engine.scene.getCurrentPage();
-    if (page == null) throw new RenderError("Scene hat keine Page");
+    if (page == null) throw new RenderError("Scene has no page");
     const blob = await engine.block.export(page, { mimeType: "image/png" });
     const bytes = new Uint8Array(await blob.arrayBuffer());
 
@@ -2821,8 +2821,8 @@ Inside the `tools` array, add (before `cesdk_open_settings`):
 {
   name: "cesdk_generate_image",
   description:
-    "Befüllt ein Template mit Text-Werten und Bild-Prompts und rendert das Ergebnis als PNG. " +
-    "text_values und image_prompts müssen zusammen genau die im Template definierten Variablen abdecken.",
+    "Fills a template with text values and image prompts and renders the result as PNG. " +
+    "text_values and image_prompts together must cover exactly the variables defined in the template.",
   inputSchema: {
     type: "object",
     required: ["templateId", "text_values", "image_prompts"],
@@ -2849,10 +2849,10 @@ Inside the `tools` array, add (before `cesdk_open_settings`):
           {
             type: "text",
             text:
-              `✓ Gerendert\n` +
-              `Datei: ${result.fileName}\n` +
+              `✓ Rendered\n` +
+              `File: ${result.fileName}\n` +
               `URL: http://localhost:${cfg.httpPort}/asset/${result.fileName}\n` +
-              `Lokal: ${result.filePath}`,
+              `Local: ${result.filePath}`,
           },
         ],
       };
@@ -2996,50 +2996,50 @@ git commit -m "feat(asset): real neutral base-template.scene with headline + bac
 ```markdown
 # cesdk-mcp
 
-Lokal installierbarer MCP-Server, der KI-Agenten (Claude Code, OpenClaw) erlaubt, CE.SDK-basierte Templates zu erstellen, zu editieren und Bilder daraus zu generieren.
+Locally installable MCP server that lets AI agents (Claude Code, OpenClaw) create, edit, and render image content from CE.SDK-based templates.
 
 ## Installation
 
-Tippe in deinem KI-Client (Claude Code oder OpenClaw):
+In your AI client (Claude Code or OpenClaw), prompt:
 
-> Installiere den `cesdk-mcp`-Server. Führe `npx -y @your/cesdk-mcp install --client claude-code` (oder `--client openclaw`) aus, drucke die Wizard-URL, ich öffne sie und sage dir, wenn der Wizard durch ist.
+> Install the `cesdk-mcp` server. Run `npx -y @your/cesdk-mcp install --client claude-code` (or `--client openclaw`), print the wizard URL, I'll open it and tell you when the wizard is done.
 
-Schritte:
-1. Die KI führt den Befehl aus und nennt dir eine URL (z. B. `http://localhost:51937/setup`).
-2. Öffne die URL im Browser, gib deinen CE.SDK-Lizenz-Key ein, klick "Speichern".
-3. Wizard schließt sich automatisch. Die KI registriert den MCP-Server und meldet "fertig".
-4. Du kannst direkt loslegen — kein Client-Restart nötig.
+Steps:
+1. The AI runs the command and gives you a URL (e.g. `http://localhost:51937/setup`).
+2. Open the URL in your browser, enter your CE.SDK license key, click "Save".
+3. The wizard closes automatically. The AI registers the MCP server and reports "done".
+4. You can start using the tools right away — no client restart required.
 
 ## OpenClaw in Docker
 
-Falls du OpenClaw containerisiert betreibst, müssen die Ports `51937` (Wizard) und `51938` (Editor + Asset-HTTP) gemappt sein:
+If you run OpenClaw in a container, ports `51937` (wizard) and `51938` (editor + asset HTTP) must be mapped:
 
 \`\`\`bash
 docker run … -p 51937:51937 -p 51938:51938 …
 \`\`\`
 
-System-Dependencies des CE.SDK-Node-Engines im Container: siehe Spec, ggf. Dockerfile-Recipe ergänzen.
+System dependencies of the CE.SDK Node engine inside the container: see the spec, extend the Dockerfile recipe as needed.
 
 ## Tools
 
-- `cesdk_create_template({ name? })` — Kopie des Basis-Templates, gibt edit-URL zurück.
-- `cesdk_list_templates()` — alle Templates.
-- `cesdk_get_template({ id })` — Detail eines Templates.
-- `cesdk_delete_template({ id })` — löschen (Renders bleiben).
-- `cesdk_generate_image({ templateId, text_values, image_prompts })` — füllt Variablen, rendert PNG, liefert Bild + URL.
-- `cesdk_open_settings()` — Wizard erneut öffnen.
+- `cesdk_create_template({ name? })` — copy of the base template; returns the edit URL.
+- `cesdk_list_templates()` — all templates.
+- `cesdk_get_template({ id })` — details of a template.
+- `cesdk_delete_template({ id })` — delete (renders are retained).
+- `cesdk_generate_image({ templateId, text_values, image_prompts })` — fills variables, renders a PNG, returns image + URL.
+- `cesdk_open_settings()` — re-open the wizard.
 
 ## Storage
 
-Alles unter `~/.cesdk-mcp/`:
-- `config.json` (0600, enthält den Lizenz-Key)
+Everything under `~/.cesdk-mcp/`:
+- `config.json` (0600, contains the license key)
 - `base-template.scene`
 - `templates/{id}.scene`
 - `renders/{id}-{unixMs}.png`
 
 ## Spec
 
-Vollständiges Design-Dokument: [docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md](docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md)
+Full design document: [docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md](docs/superpowers/specs/2026-05-07-cesdk-mcp-design.md)
 ```
 
 - [ ] **Step 2: Commit**
@@ -3166,27 +3166,27 @@ git commit -m "feat(install): OpenClaw MCP registration via openclaw mcp set"
 
 1. Start Claude Code with no `cesdk-mcp` configured.
 2. Prompt:
-   > "Installiere den `cesdk-mcp`-Server. Führe `npx -y /abs/path/to/the/tarball install --client claude-code` aus, gib mir die Wizard-URL, ich melde mich, wenn ich fertig bin."
+   > "Install the `cesdk-mcp` server. Run `npx -y /abs/path/to/the/tarball install --client claude-code`, give me the wizard URL, I'll let you know when I'm done."
 3. Open the printed `http://localhost:51937/setup` URL, paste your CE.SDK trial license, submit.
-4. Tell Claude Code: "Wizard ist fertig."
+4. Tell Claude Code: "Wizard is done."
 5. Confirm the new tools are available — try:
-   > "Liste meine Templates auf."
-   Expected: tool call to `cesdk_list_templates`, returns "Keine Templates …".
+   > "List my templates."
+   Expected: tool call to `cesdk_list_templates`, returns "No templates …".
 6. Prompt:
-   > "Lege ein neues Template namens 'Standard-Post' an und gib mir den Edit-Link."
+   > "Create a new template named 'Standard Post' and give me the edit link."
    Expected: `cesdk_create_template`, link `http://localhost:51938/edit/tpl_…`.
 7. Open the link in a browser. Editor loads (CE.SDK editor visible). Adjust nothing yet, click Save.
 8. Prompt:
-   > "Generiere ein Bild aus diesem Template mit headline='Mitarbeiter halten' und Background-Prompt 'modern workplace'."
+   > "Generate an image from this template with headline='Hiring employees' and background prompt 'modern workplace'."
    Expected: `cesdk_generate_image`, image content shown inline + URL/path printed.
 9. Click the printed asset URL. Confirm the PNG opens.
-10. Prompt: "Öffne die Settings."
+10. Prompt: "Open the settings."
     Expected: `cesdk_open_settings`, prints wizard URL.
 
 ## Pass/Fail
 
 - All steps complete without error.
-- Lizenz-Key never visible in any chat output (eyeball-check the transcript).
+- License key never visible in any chat output (eyeball-check the transcript).
 - File `~/.cesdk-mcp/config.json` has mode 0600.
 ```
 
@@ -3228,10 +3228,10 @@ git commit -m "docs(e2e): manual test plan for Claude Code workflow"
      <openclaw-image>
    \`\`\`
 2. Connect to OpenClaw, prompt:
-   > "Installiere den `cesdk-mcp`-Server aus dem lokalen Tarball …"
+   > "Install the `cesdk-mcp` server from the local tarball …"
 3. Open the printed wizard URL on your host browser.
 4. Paste license, submit.
-5. Tell OpenClaw: "Fertig."
+5. Tell OpenClaw: "Done."
 6. Run the Claude Code workflow steps 5–10 inside OpenClaw.
 
 ## Open-question check

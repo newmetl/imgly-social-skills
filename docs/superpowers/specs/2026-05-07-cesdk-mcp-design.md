@@ -1,42 +1,42 @@
 # cesdk-mcp — PoC Design
 
 **Status:** Draft
-**Datum:** 2026-05-07
-**Autor:** Wojtek Gorecki (mit Claude)
+**Date:** 2026-05-07
+**Author:** Wojtek Gorecki (with Claude)
 
-Ein lokal installierbarer MCP-Server, der KI-Agenten (Claude Code, OpenClaw) drei Fähigkeiten gibt: Templates anlegen, Templates per Browser-Editor bearbeiten, aus Templates Bilder rendern. Ziel des PoC ist die Validierung des End-to-End-Workflows und der Installation aus einem leeren KI-Client heraus.
+A locally installable MCP server that gives AI agents (Claude Code, OpenClaw) three capabilities: create templates, edit templates via a browser editor, render images from templates. The PoC's goal is to validate the end-to-end workflow and the install flow starting from an empty AI client.
 
 ## 1. Scope
 
-### Was im PoC enthalten ist
+### What's in the PoC
 
-| Bereich | Inhalt |
+| Area | Content |
 |---|---|
-| Architektur | MCP-Server (stdio), Multi-Client (Claude Code, OpenClaw) |
-| Template-Datenmodell | CE.SDK Scene mit benannten Variablen |
-| Template-Erstellung durch KI | Nur Kopie eines neutralen Basis-Templates — keine Design-Generierung |
-| Template-Editieren | Custom CE.SDK Editor (lokal gebundelt, nicht via iframe) |
-| Stil-/Brand-Logik | Nicht enthalten — der Stil entsteht durch User-Edits am Template |
-| Bildgenerierung | Pollinations.ai (kostenlos, ohne Auth), Server-seitig integriert |
-| Variablen-Typen | Text + Bild |
-| Installation | Vollautomatisch durch die KI; Lizenz-Eingabe in Browser-Wizard |
+| Architecture | MCP server (stdio), multi-client (Claude Code, OpenClaw) |
+| Template data model | CE.SDK scene with named variables |
+| Template creation by the AI | Copy of a neutral base template only — no design generation |
+| Template editing | Custom CE.SDK editor (locally bundled, not via iframe) |
+| Style / brand logic | Out of scope — style emerges from user edits to the template |
+| Image generation | Pollinations.ai (free, no auth), server-side integrated |
+| Variable types | Text + image |
+| Installation | Fully automated by the AI; license entered via browser wizard |
 
-### Was bewusst draußen bleibt (spätere Versionen)
+### Deliberately out of scope (later versions)
 
-- KI-getriebenes Design oder Style-Anpassung von Templates
-- Brand-Kit / Brand-Konsistenz-Logik
-- Style-Extraktion aus Referenzposts
-- Direkt-Publishing zu Facebook/Instagram
-- Authentifizierung, Multi-User, Hosted SaaS
-- Variablen-Typen jenseits Text + Bild
-- Claude-Desktop-Support (kommt später, vermutlich via `.dxt`)
+- AI-driven design or style adaptation of templates
+- Brand kit / brand consistency logic
+- Style extraction from reference posts
+- Direct publishing to Facebook/Instagram
+- Authentication, multi-user, hosted SaaS
+- Variable types beyond text + image
+- Claude Desktop support (later, likely via `.dxt`)
 
-### Erfolgskriterium
+### Success criterion
 
-Eine frische Maschine ohne den MCP-Server. Du tippst den kanonischen Install-Prompt in Claude Code (oder OpenClaw). Die KI installiert den Server vollautomatisch (Wizard-URL für Lizenz-Eingabe ausgenommen). Anschließend führst du den Workflow durch:
-*neues Template anlegen → editieren im Browser → Bild generieren* — mit beiden Clients, ohne Code-Änderung am Server.
+A fresh machine without the MCP server. You type the canonical install prompt into Claude Code (or OpenClaw). The AI installs the server fully automatically (except for entering the license in the wizard). You then walk through the workflow:
+*create new template → edit in browser → generate image* — with both clients, no code changes to the server.
 
-## 2. Architektur
+## 2. Architecture
 
 ```
                   ┌──────────────┐         ┌──────────────┐
@@ -78,84 +78,84 @@ Eine frische Maschine ohne den MCP-Server. Du tippst den kanonischen Install-Pro
    └─────────────────────────────────────────────────────────────┘
 ```
 
-### Schlüsselentscheidungen
+### Key decisions
 
-- **Ein Prozess, zwei Surfaces:** stdio gegenüber dem KI-Client (Tool-Calls), HTTP localhost gegenüber dem Browser (Editor + Assets).
-- **Storage = Dateisystem.** Keine DB. Templates als `.scene`, Renders als PNG, alles unter `~/.cesdk-mcp/`.
-- **CE.SDK zweimal verwendet:** `@cesdk/cesdk-js` als Editor (lokal gebundelt), `@cesdk/node` als headless Render-Engine.
-- **Bildgenerierung = HTTP-Fetch** zu pollinations.ai. Keine API-Keys.
-- **Fixe Default-Ports:** Runtime-HTTP `51938`, Wizard-HTTP `51937`. Konfigurierbar in `config.json`. Container-User mappen explizit.
+- **One process, two surfaces:** stdio toward the AI client (tool calls), HTTP localhost toward the browser (editor + assets).
+- **Storage = filesystem.** No database. Templates as `.scene`, renders as PNG, all under `~/.cesdk-mcp/`.
+- **CE.SDK used twice:** `@cesdk/cesdk-js` as the editor (locally bundled), `@cesdk/node` as the headless render engine.
+- **Image generation = HTTP fetch** to pollinations.ai. No API keys.
+- **Fixed default ports:** runtime HTTP `51938`, wizard HTTP `51937`. Configurable in `config.json`. Container users map them explicitly.
 
-## 3. Installation und Setup-Wizard
+## 3. Installation and setup wizard
 
-Der End-User interagiert ausschließlich per Chat mit der KI. Der Lizenz-Schlüssel darf nie durch den KI-Kontext fließen.
+The end user interacts with the AI exclusively via chat. The license key must never flow through the AI context.
 
-### Ablauf
+### Flow
 
-1. **User → KI:** kanonischer Install-Prompt aus dem README, z. B.
-   > *"Installiere den `cesdk-mcp`-Server. Führe `npx -y @your/cesdk-mcp install --client claude-code` aus, prüfe das Ergebnis, und sag mir, wann ich den Wizard öffnen kann."*
-2. **KI → Shell:** `npx -y @your/cesdk-mcp install --client <claude-code|openclaw>`. Der Installer-CLI:
-   - legt `~/.cesdk-mcp/` an (idempotent),
-   - startet einen kleinen Wizard-HTTP-Server auf Port `51937`,
-   - gibt URL aus (`http://localhost:51937/setup`) und blockiert bis Wizard-Completion.
-3. **KI → User:** "Öffne diesen Link, fülle den Wizard aus, ich warte: `http://localhost:51937/setup`"
-4. **User → Browser:** Schmale HTML-Form mit einem Feld (Lizenz-Key). Submit → POST `/save`, Wizard schreibt `~/.cesdk-mcp/config.json` mit `chmod 0600` und beendet sich.
-5. **Installer-CLI** (jetzt unblockiert): registriert den MCP-Eintrag im Client (`claude mcp add` für Claude Code; OpenClaw-Pendant), terminiert.
-6. **KI → User:** "Setup fertig. Du kannst jetzt direkt loslegen — kein Restart nötig."
+1. **User → AI:** canonical install prompt from the README, e.g.
+   > *"Install the `cesdk-mcp` server. Run `npx -y @your/cesdk-mcp install --client claude-code`, check the result, and let me know when I can open the wizard."*
+2. **AI → shell:** `npx -y @your/cesdk-mcp install --client <claude-code|openclaw>`. The installer CLI:
+   - creates `~/.cesdk-mcp/` (idempotent),
+   - starts a small wizard HTTP server on port `51937`,
+   - prints the URL (`http://localhost:51937/setup`) and blocks until wizard completion.
+3. **AI → user:** "Open this link, fill in the wizard, I'll wait: `http://localhost:51937/setup`"
+4. **User → browser:** narrow HTML form with one field (license key). Submit → POST `/save`, the wizard writes `~/.cesdk-mcp/config.json` with `chmod 0600` and exits.
+5. **Installer CLI** (now unblocked): registers the MCP entry in the client (`claude mcp add` for Claude Code; OpenClaw equivalent), terminates.
+6. **AI → user:** "Setup complete. You can start using it right away — no restart needed."
 
-### Drei Code-Komponenten, klar abgegrenzte Lebenszeiten
+### Three code components, clearly bounded lifecycles
 
-| Komponente | Lebenszeit | Code-Pfad |
+| Component | Lifecycle | Code path |
 |---|---|---|
-| Installer-CLI | einmaliger Aufruf | `src/cli/install.ts` |
-| Setup-Wizard | nur während Setup | `src/wizard/server.ts` + `src/wizard/index.html` |
-| MCP-Server (Runtime) | mit Chat-Session des KI-Clients | `src/server/index.ts` |
+| Installer CLI | one-off invocation | `src/cli/install.ts` |
+| Setup wizard | only during setup | `src/wizard/server.ts` + `src/wizard/index.html` |
+| MCP server (runtime) | with the AI client's chat session | `src/server/index.ts` |
 
-### Re-Konfiguration
+### Reconfiguration
 
-Das MCP-Tool `cesdk_open_settings` startet den Wizard erneut auf Port `51937` und gibt die URL zurück. Selbe Wizard-Implementierung, kein neuer Pfad.
+The MCP tool `cesdk_open_settings` restarts the wizard on port `51937` and returns the URL. Same wizard implementation, no new code path.
 
-### Sicherheitsgarantien
+### Security guarantees
 
-- Lizenz-Key fließt nur über: User-Browser → localhost-Wizard → Datei. Kein CLI-Argument, keine Env-Variable, keine API-Antwort.
-- `config.json`: `chmod 0600`, nur User-lesbar.
-- Im Editor wird der Key über server-side HTML-Inlining bereitgestellt (siehe Sektion 6).
+- License key flows only via: user browser → localhost wizard → file. No CLI argument, no env variable, no API response.
+- `config.json`: `chmod 0600`, user-readable only.
+- In the editor, the key is provided via server-side HTML inlining (see Section 6).
 
 ## 4. MCP Tool Surface
 
-Sechs Tools, alle mit `cesdk_`-Prefix.
+Six tools, all with the `cesdk_` prefix.
 
-| Tool | Input | Output (Content-Blocks) |
+| Tool | Input | Output (content blocks) |
 |---|---|---|
 | `cesdk_create_template` | `{ name?: string }` | `text` (id, name, variables, editUrl) |
-| `cesdk_list_templates` | `{}` | `text` (Tabelle) |
-| `cesdk_get_template` | `{ id: string }` | `text` (Detail) |
+| `cesdk_list_templates` | `{}` | `text` (table) |
+| `cesdk_get_template` | `{ id: string }` | `text` (detail) |
 | `cesdk_delete_template` | `{ id: string }` | `text` (✓/✗) |
-| `cesdk_generate_image` | siehe unten | `image` (PNG base64) **+** `text` (URL + Pfad) |
+| `cesdk_generate_image` | see below | `image` (PNG base64) **+** `text` (URL + path) |
 | `cesdk_open_settings` | `{}` | `text` (wizardUrl) |
 
-### `cesdk_generate_image`-Datenstrukturen
+### `cesdk_generate_image` data structures
 
 ```ts
 type GenerateImageInput = {
   templateId: string;
   text_values:   Record<string, string>;  // name → text
-  image_prompts: Record<string, string>;  // name → pollinations-prompt
+  image_prompts: Record<string, string>;  // name → pollinations prompt
 };
 ```
 
-Zwei flache String-Maps statt diskriminierter Union — LLM-freundlich, keine "exactly-one-of"-Constraints.
+Two flat string maps instead of a discriminated union — LLM-friendly, no "exactly-one-of" constraints.
 
-**Validierung:** Beide Maps zusammen müssen das Template vollständig abdecken: jede Text-Variable (aus `engine.variable.findAll()`) genau ein Eintrag in `text_values`; jeder benannte Image-Placeholder (aus `engine.block.findAllPlaceholders()` + `getName()`) genau ein Eintrag in `image_prompts`. Server-Fehler mit präzisem Diff bei Mismatch.
+**Validation:** Together both maps must cover the template completely: each text variable (from `engine.variable.findAll()`) gets exactly one entry in `text_values`; each named image placeholder (from `engine.block.findAllPlaceholders()` + `getName()`) gets exactly one entry in `image_prompts`. Server error with a precise diff on mismatch.
 
-### Beispiel-Tool-Call
+### Example tool call
 
 ```ts
 cesdk_generate_image({
   templateId: "tpl_a4b6c7",
   text_values: {
-    headline: "Mitarbeiter halten – ohne mehr Geld",
-    subtitle: "3 Hebel jenseits vom Gehalt"
+    headline: "Retain employees — without paying more",
+    subtitle: "3 levers beyond salary"
   },
   image_prompts: {
     background: "modern workplace, warm light, photographic"
@@ -163,180 +163,180 @@ cesdk_generate_image({
 })
 ```
 
-### Beispiel-Tool-Output
+### Example tool output
 
 ```jsonc
 {
   "content": [
     { "type": "image", "data": "<base64-png>", "mimeType": "image/png" },
     { "type": "text", "text":
-      "✓ Gerendert\nDatei: tpl_a4b6c7-1778147901.png\nURL: http://localhost:51938/asset/tpl_a4b6c7-1778147901.png\nLokal: ~/.cesdk-mcp/renders/tpl_a4b6c7-1778147901.png"
+      "✓ Rendered\nFile: tpl_a4b6c7-1778147901.png\nURL: http://localhost:51938/asset/tpl_a4b6c7-1778147901.png\nLocal: ~/.cesdk-mcp/renders/tpl_a4b6c7-1778147901.png"
     }
   ]
 }
 ```
 
-## 5. Datenmodell und Storage-Layout
+## 5. Data model and storage layout
 
 ```
 ~/.cesdk-mcp/
 ├── config.json                    # 0600 — { "licenseKey": "...", "version": "1",
 │                                   #          "httpPort": 51938, "wizardPort": 51937 }
-├── base-template.scene            # mitgeliefert, beim 1. Start kopiert
+├── base-template.scene            # ships with the package, copied on first start
 ├── templates/
-│   ├── tpl_a4b6c7.scene           # CE.SDK Scene (JSON)
+│   ├── tpl_a4b6c7.scene           # CE.SDK scene (JSON)
 │   └── tpl_x9y2z1.scene
 └── renders/
-    ├── tpl_a4b6c7-1778147901.png  # Filename = <templateId>-<unixMs>.png
+    ├── tpl_a4b6c7-1778147901.png  # filename = <templateId>-<unixMs>.png
     └── …
 ```
 
-### Format-Entscheidungen
+### Format decisions
 
-- **Template-ID:** `tpl_<6-Zeichen-base32>` via `nanoid` mit Custom-Alphabet. Bei Kollision Re-Generate.
-- **Template-Metadata in der Scene-Datei** über CE.SDK-Metadata-API (`engine.block.setMetadata(pageBlock, key, value)`), Keys unter `cesdk-mcp/`:
+- **Template ID:** `tpl_<6-char-base32>` via `nanoid` with a custom alphabet. Re-generate on collision.
+- **Template metadata in the scene file** via the CE.SDK metadata API (`engine.block.setMetadata(pageBlock, key, value)`), keys under `cesdk-mcp/`:
   - `cesdk-mcp/name`
   - `cesdk-mcp/createdAt`
   - `cesdk-mcp/version`
-- **Variablen NICHT separat verwaltet.** Single-source-of-truth ist die Scene-Datei selbst, gelesen über zwei CE.SDK-Mechanismen:
-  - **Text-Variablen** = CE.SDK-Variable-System: `engine.variable.findAll()` (gibt Namen-Liste zurück), `setString(name, value)`, `getString(name)`. Im Scene als `{{name}}`-Placeholder in Text-Blöcken.
-  - **Image-Slots** = benannte Image-Placeholder-Blöcke: `engine.block.findAllPlaceholders()` + `engine.block.getName(blockId)`. Befüllt über `engine.block.setString(engine.block.getFill(block), "fill/image/imageFileURI", url)`.
+- **Variables are NOT managed separately.** The single source of truth is the scene file itself, read via two CE.SDK mechanisms:
+  - **Text variables** = CE.SDK variable system: `engine.variable.findAll()` (returns the list of names), `setString(name, value)`, `getString(name)`. In the scene as `{{name}}` placeholders inside text blocks.
+  - **Image slots** = named image placeholder blocks: `engine.block.findAllPlaceholders()` + `engine.block.getName(blockId)`. Filled via `engine.block.setString(engine.block.getFill(block), "fill/image/imageFileURI", url)`.
 
-  Beides wird bei jedem Tool-Call frisch aus der Scene gelesen.
-- **Renders sind unveränderlich.** Atomic write via `tmp` + rename. Beim `cesdk_delete_template` bleiben Renders liegen (User-Historie).
+  Both are read freshly from the scene on every tool call.
+- **Renders are immutable.** Atomic write via `tmp` + rename. `cesdk_delete_template` leaves the renders in place (user history).
 
-### Server-Start-Validierung
+### Server-start validation
 
 ```
-✓ ~/.cesdk-mcp/ existiert (oder anlegen)
-✓ config.json existiert + parsbar
-✓ licenseKey nicht leer    → bei Fehler: Server startet, alle Tools liefern
-                             "Lizenz fehlt — bitte cesdk_open_settings aufrufen."
-✓ base-template.scene wurde kopiert
-✓ HTTP-Server kann Port 51938 binden
+✓ ~/.cesdk-mcp/ exists (or create)
+✓ config.json exists + parseable
+✓ licenseKey not empty   → on error: server starts, all tools return
+                            "License missing — please call cesdk_open_settings."
+✓ base-template.scene has been copied
+✓ HTTP server can bind port 51938
 ```
 
-## 6. Custom Editor
+## 6. Custom editor
 
-KISS-Linie: `@cesdk/cesdk-js` mit weitgehend Default-Konfiguration; minimale Custom-Erweiterungen.
+KISS line: `@cesdk/cesdk-js` with mostly default configuration; minimal custom extensions.
 
-### Funktionsumfang v1
+### v1 functional scope
 
-- Scene anzeigen, Zoom/Pan (CE.SDK-Default)
-- Block-Selektion → Properties (CE.SDK-Default)
-- **Text-Variablen anlegen, benennen, mit Text-Blöcken verknüpfen** (CE.SDK-Variable-System, kein Custom-UI)
-- **Bild-Slots = benannte Image-Placeholder.** User markiert einen Image-Block über die CE.SDK-Default-UI als Placeholder und vergibt einen Namen — beides Standard-CE.SDK-Funktionen, kein Custom-UI
-- **Logos und statische Bilder hinzufügen** über CE.SDK Asset-Library / Upload
-- Speichern: CE.SDK `onSave`-Hook → `POST /scene/{id}`
-- **Eine einzige Custom-Erweiterung:** ein "Templates"-Dock-Eintrag, der eine Liste aller Templates aus `GET /api/templates` zeigt; Klick auf Eintrag → `window.location.href = "/edit/{id}"`.
+- Display scene, zoom/pan (CE.SDK default)
+- Block selection → properties (CE.SDK default)
+- **Create text variables, name them, link them to text blocks** (CE.SDK variable system, no custom UI)
+- **Image slots = named image placeholders.** The user marks an image block as a placeholder via the CE.SDK default UI and gives it a name — both standard CE.SDK functions, no custom UI
+- **Add logos and static images** via the CE.SDK asset library / upload
+- Save: CE.SDK `onSave` hook → `POST /scene/{id}`
+- **One single custom extension:** a "Templates" dock entry that shows a list of all templates from `GET /api/templates`; clicking an entry → `window.location.href = "/edit/{id}"`.
 
-### Bewusst NICHT in v1
+### Deliberately NOT in v1
 
-- Auto-Save (explizites Speichern reduziert Race-Conditions)
-- Multi-Page Scenes
-- Animation, Video, Audio
-- Brand-Settings, Theme-Editor
-- Asset-Bibliothek mit KI-Generierung (kommt zum Editor in v2)
+- Auto-save (explicit save reduces race conditions)
+- Multi-page scenes
+- Animation, video, audio
+- Brand settings, theme editor
+- Asset library with AI generation (lands in the editor in v2)
 
-### Tech-Stack
+### Tech stack
 
-- `@cesdk/cesdk-js` als npm-Dependency
-- Vite-Build → `dist/editor/`
-- Statisch ausgeliefert von `src/server/http-server.ts` unter `/static/editor/*`
-- `/edit/{id}` rendert HTML server-seitig mit folgendem Inline:
+- `@cesdk/cesdk-js` as an npm dependency
+- Vite build → `dist/editor/`
+- Served statically by `src/server/http-server.ts` under `/static/editor/*`
+- `/edit/{id}` renders HTML server-side with the following inline:
   ```html
   <script>
-    window.__CESDK_LICENSE__ = "<key-aus-config.json>";
+    window.__CESDK_LICENSE__ = "<key-from-config.json>";
     window.__CESDK_TEMPLATE_ID__ = "tpl_a4b6c7";
     window.__CESDK_API_BASE__ = "http://localhost:51938";
   </script>
   <script type="module" src="/static/editor/main.js"></script>
   ```
-- `main.ts` initialisiert `CreativeEditorSDK.create({ license: window.__CESDK_LICENSE__, ... })`, lädt die Scene über `${API_BASE}/scene/{id}`.
+- `main.ts` initializes `CreativeEditorSDK.create({ license: window.__CESDK_LICENSE__, ... })`, loads the scene via `${API_BASE}/scene/{id}`.
 
-### Lizenz-Übergabe-Pfad
+### License-handoff path
 
-Wizard schreibt Key → `config.json` (0600) → Server liest beim HTML-Rendering → Inline in DOM des localhost-Browsers. Kein API-Roundtrip, kein Token, kein Bundle-Konstanten-Risiko, kein KI-Kontakt.
+Wizard writes the key → `config.json` (0600) → server reads it during HTML rendering → inlined into the localhost browser's DOM. No API round-trip, no token, no bundle-constant risk, no AI exposure.
 
-## 7. Render-Pipeline
+## 7. Render pipeline
 
 ```
-① Tool-Input validieren (templateId existiert, Text-Vars + Image-Slots vollständig)
-② Mutex acquire (single Engine, sequenziell)
-③ Engine: Scene laden  →  engine.scene.loadFromString(...)
-④ Text-Variablen setzen  →  engine.variable.setString(name, value)
-⑤ Image-Slots befüllen (parallel, max 4 concurrent):
-     URL bauen: https://image.pollinations.ai/prompt/<urlencoded>?width=W&height=H&nologo=true&model=flux
-       Maße aus engine.block.getFrameWidth/getFrameHeight (Fallback 1024×1024)
+① Validate tool input (templateId exists, text vars + image slots complete)
+② Acquire mutex (single engine, sequential)
+③ Engine: load scene  →  engine.scene.loadFromString(...)
+④ Set text variables  →  engine.variable.setString(name, value)
+⑤ Fill image slots (parallel, max 4 concurrent):
+     Build URL: https://image.pollinations.ai/prompt/<urlencoded>?width=W&height=H&nologo=true&model=flux
+       Dimensions from engine.block.getFrameWidth/getFrameHeight (fallback 1024×1024)
      block = engine.block.findByName(name)[0]
      fill  = engine.block.getFill(block)
      engine.block.setString(fill, "fill/image/imageFileURI", pollinationsUrl)
-     (kein Asset-Round-Trip — die Engine resolved die URL beim Render selbst)
+     (no asset round-trip — the engine resolves the URL itself at render time)
 ⑥ Render  →  engine.block.export(pageBlock, { mimeType: "image/png" })
-⑦ Persistieren  →  renders/<templateId>-<unixMs>.png  (tmp+rename)
-⑧ Mutex release
-⑨ Output: { image-content (base64) + text-content (URL + Pfad) }
+⑦ Persist  →  renders/<templateId>-<unixMs>.png  (tmp+rename)
+⑧ Release mutex
+⑨ Output: { image-content (base64) + text-content (URL + path) }
 ```
 
-### Pollinations-Aufruf
+### Pollinations call
 
 - URL: `https://image.pollinations.ai/prompt/<urlencoded>?width=W&height=H&nologo=true&model=flux`
-- Maße aus dem Block-Frame des Image-Slots (`engine.block.getFrameWidth/getFrameHeight`); Fallback 1024×1024
-- Engine fetched die URL selbst beim Render — Server muss das PNG nicht vorher herunterladen
-- Timeout 30 s, 1× Retry mit 2 s Backoff (gilt nur, wenn der Server die URL vorab pingen will, z. B. zur Reachability-Prüfung; im PoC nicht zwingend)
-- Keine Auth
+- Dimensions from the image-slot block frame (`engine.block.getFrameWidth/getFrameHeight`); fallback 1024×1024
+- The engine fetches the URL itself at render time — the server doesn't need to pre-download the PNG
+- Timeout 30 s, 1× retry with 2 s backoff (only applies if the server pings the URL up-front for a reachability check; not strictly required in the PoC)
+- No auth
 
-### Engine-Lebenszyklus
+### Engine lifecycle
 
-- Eine Instanz pro Server-Prozess; lazy beim ersten Render initialisiert; bleibt warm bis Server-Exit.
-- **Init mit Lizenz** aus `config.json`: `CreativeEngine.init({ license: config.licenseKey, baseURL: ... })`. Schlägt der Init fehl (fehlende oder ungültige Lizenz), liefert das aufrufende Tool den Lizenz-Fehler aus dem Mapping unten.
-- Sequenzielle Renders via Mutex.
-- Pro Job vollständiger Scene-Reload (Engine-State zurücksetzen).
+- One instance per server process; lazily initialized on the first render; stays warm until server exit.
+- **Init with the license** from `config.json`: `CreativeEngine.init({ license: config.licenseKey, baseURL: ... })`. If init fails (missing or invalid license), the calling tool returns the license error from the mapping below.
+- Sequential renders via mutex.
+- Full scene reload per job (reset engine state).
 
-### Fehler-Mapping
+### Error mapping
 
-| Fehlerart | Tool-Antwort |
+| Error type | Tool response |
 |---|---|
-| Template-ID unbekannt | `"Template tpl_xyz nicht gefunden. Verfügbare: …"` |
-| Variable fehlt im Input | `"Fehlende Variablen: subtitle. Bitte text_values/image_prompts vervollständigen."` |
-| Unbekannte Variable im Input | `"Unbekannte Variable 'foobar'. Verfügbare: headline, subtitle, background."` |
-| Pollinations-Fehler/Timeout | `"Bildgenerierung für 'background' fehlgeschlagen (Timeout). Bitte erneut versuchen."` |
-| Engine-Render-Fehler | `"Render fehlgeschlagen: <Engine-Message>. Template könnte beschädigt sein."` |
-| Lizenz fehlt/ungültig | `"CE.SDK-Lizenz fehlt. Bitte cesdk_open_settings aufrufen."` |
+| Unknown template ID | `"Template tpl_xyz not found. Available: …"` |
+| Variable missing in input | `"Missing variables: subtitle. Please complete text_values/image_prompts."` |
+| Unknown variable in input | `"Unknown variable 'foobar'. Available: headline, subtitle, background."` |
+| Pollinations error/timeout | `"Image generation for 'background' failed (timeout). Please try again."` |
+| Engine render error | `"Render failed: <engine message>. Template might be corrupt."` |
+| License missing/invalid | `"CE.SDK license missing. Please call cesdk_open_settings."` |
 
-## 8. Container-Kompatibilität (OpenClaw)
+## 8. Container compatibility (OpenClaw)
 
-OpenClaw läuft typischerweise in einem Docker-Container. Das verändert zwei Aspekte des Designs:
+OpenClaw typically runs in a Docker container. That changes two aspects of the design:
 
-### Browser-Zugang über Port-Mapping
+### Browser access via port mapping
 
-Der HTTP-Server bindet auf `127.0.0.1:51938` *innerhalb* des Containers. Damit der Host-Browser den Editor öffnen kann, muss der OpenClaw-Container die Ports explizit mappen:
+The HTTP server binds to `127.0.0.1:51938` *inside* the container. For the host browser to be able to open the editor, the OpenClaw container must explicitly map the ports:
 
 ```bash
 docker run … -p 51937:51937 -p 51938:51938 …
 ```
 
-Tool-Antworten enthalten URLs mit `localhost:51938` — funktionieren auf Host (Claude Code) und Container (OpenClaw mit Port-Mapping). Ohne Mapping: Edit-URL läuft ins Leere; in der Doku als bekannte Voraussetzung dokumentiert.
+Tool responses contain URLs with `localhost:51938` — they work on the host (Claude Code) and inside the container (OpenClaw with port mapping). Without mapping: the edit URL goes nowhere; documented as a known prerequisite.
 
-### CE.SDK-Node-System-Dependencies
+### CE.SDK-Node system dependencies
 
-Offen — bewusst als Implementation-Risk eingestuft. Während der Implementierung zu klären:
+Open — deliberately classified as an implementation risk. To clarify during implementation:
 
-- Welche System-Libs braucht `@cesdk/node` auf Linux? (libstdc++, fontconfig, freetype, libGL?)
-- Funktioniert es im Default-OpenClaw-Container-Image, oder braucht es zusätzliche Pakete?
-- Alpine-Linux (musl) vs Debian/Ubuntu (glibc): wo gibt es Prebuilt-Binaries?
+- Which system libs does `@cesdk/node` need on Linux? (libstdc++, fontconfig, freetype, libGL?)
+- Does it work in the default OpenClaw container image, or are extra packages required?
+- Alpine Linux (musl) vs Debian/Ubuntu (glibc): where are prebuilt binaries available?
 
-Vorgehensweise: Bei Implementierung als erste Station des E2E-Tests einen OpenClaw-Container hochfahren und `npx -y @your/cesdk-mcp install` durchlaufen lassen. Fehlermeldungen → Doku-Update mit Container-Voraussetzungen oder Dockerfile-Recipe.
+Approach: during implementation, the first stop of the E2E test is to spin up an OpenClaw container and run `npx -y @your/cesdk-mcp install`. Error messages → docs update with container prerequisites or a Dockerfile recipe.
 
-## 9. Projekt-Struktur
+## 9. Project structure
 
 ```
 @your/cesdk-mcp/
 ├── package.json          # bin: { "cesdk-mcp": "dist/cli/install.js",
 │                          #        "cesdk-mcp-server": "dist/server/index.js" }
 ├── tsconfig.json
-├── vite.config.ts        # baut nur den Editor-Bundle
-├── README.md             # enthält den kanonischen Install-Prompt
+├── vite.config.ts        # builds the editor bundle only
+├── README.md             # contains the canonical install prompt
 │
 ├── assets/
 │   └── base-template.scene
@@ -345,29 +345,29 @@ Vorgehensweise: Bei Implementierung als erste Station des E2E-Tests einen OpenCl
 │   ├── cli/
 │   │   └── install.ts                # `npx cesdk-mcp install --client …`
 │   ├── wizard/
-│   │   ├── server.ts                 # HTTP-Server, lebt nur während Setup
+│   │   ├── server.ts                 # HTTP server, lives only during setup
 │   │   ├── index.html
 │   │   └── style.css
 │   ├── server/
-│   │   ├── index.ts                  # MCP-Runtime-Entrypoint (stdio + HTTP)
-│   │   ├── mcp-tools.ts              # Tool-Handler (cesdk_*)
+│   │   ├── index.ts                  # MCP runtime entry point (stdio + HTTP)
+│   │   ├── mcp-tools.ts              # tool handlers (cesdk_*)
 │   │   ├── http-server.ts            # /edit, /scene, /asset, /api
-│   │   ├── editor-html.ts            # rendert /edit/{id} mit inline License
-│   │   ├── template-service.ts       # CRUD auf Scene-Dateien
-│   │   ├── render-service.ts         # Mutex, Engine, Render-Job
-│   │   ├── pollinations-client.ts    # URL-Build, fetch, retry, timeout
-│   │   ├── storage.ts                # Pfade, atomic-write, base-template-Copy
-│   │   ├── config.ts                 # config.json lesen/schreiben
-│   │   └── client-config-writer.ts   # registriert MCP in Claude Code / OpenClaw
-│   ├── editor/                       # Vite-Projekt
+│   │   ├── editor-html.ts            # renders /edit/{id} with inline license
+│   │   ├── template-service.ts       # CRUD on scene files
+│   │   ├── render-service.ts         # mutex, engine, render job
+│   │   ├── pollinations-client.ts    # URL build, fetch, retry, timeout
+│   │   ├── storage.ts                # paths, atomic-write, base-template copy
+│   │   ├── config.ts                 # read/write config.json
+│   │   └── client-config-writer.ts   # registers MCP in Claude Code / OpenClaw
+│   ├── editor/                       # Vite project
 │   │   ├── index.html
-│   │   ├── main.ts                   # CE.SDK Default-Init + onSave-Hook
-│   │   └── templates-dock.ts         # einziges Custom-UI
+│   │   ├── main.ts                   # CE.SDK default init + onSave hook
+│   │   └── templates-dock.ts         # the only piece of custom UI
 │   └── shared/
 │       ├── types.ts
 │       └── id.ts
 │
-├── dist/                             # npm-Publish-Output
+├── dist/                             # npm publish output
 │
 └── test/
     ├── unit/
@@ -375,41 +375,41 @@ Vorgehensweise: Bei Implementierung als erste Station des E2E-Tests einen OpenCl
     └── e2e/
 ```
 
-Zwei `bin`-Einträge: `cesdk-mcp` (Installer-CLI) und `cesdk-mcp-server` (MCP-Runtime). Damit sind die zwei Lifecycles auch im npm-Layer entkoppelt.
+Two `bin` entries: `cesdk-mcp` (installer CLI) and `cesdk-mcp-server` (MCP runtime). That decouples the two lifecycles also at the npm layer.
 
-## 10. Test-Strategie
+## 10. Test strategy
 
-| Schicht | Was wird getestet | Wie |
+| Layer | What is tested | How |
 |---|---|---|
-| **Unit** | Pfad-Builder, atomic-write, ID-Generierung, Pollinations-URL-Build, Variable-Diff-Validierung | Vitest, reine Funktionen, `tmp`-Verzeichnis pro Test |
-| **Integration** | MCP-Tool-Handler, HTTP-Routen, Install-CLI, Wizard-Flow, Render-Service | Real CE.SDK Engine wo möglich; `msw` für pollinations.ai; frischer Temp-`HOME` pro Test |
-| **E2E (manuell + Skript)** | Voller Workflow durch beide Clients (Claude Code, OpenClaw); incl. Container-Run für OpenClaw | Test-Skript dokumentiert Schritte; Verifikation per Output-Vergleich |
+| **Unit** | Path builders, atomic-write, ID generation, Pollinations URL build, variable-diff validation | Vitest, pure functions, `tmp` directory per test |
+| **Integration** | MCP tool handlers, HTTP routes, install CLI, wizard flow, render service | Real CE.SDK engine where possible; `msw` for pollinations.ai; fresh temp `HOME` per test |
+| **E2E (manual + script)** | Full workflow through both clients (Claude Code, OpenClaw); incl. container run for OpenClaw | Test script documents the steps; verification by output comparison |
 
-### Sicherheits-Tests (Top-Priorität)
+### Security tests (top priority)
 
-- Lizenz-Key darf in keiner MCP-Tool-Antwort auftauchen (Snapshot-Check + grep über Test-Logs).
-- `config.json` hat `0600` nach Wizard-Run.
-- Editor-HTML wird ausschließlich an `127.0.0.1` gebunden (nicht `0.0.0.0`).
+- License key must not appear in any MCP tool response (snapshot check + grep across test logs).
+- `config.json` has `0600` after wizard run.
+- The editor HTML is bound exclusively to `127.0.0.1` (not `0.0.0.0`).
 
-### Bewusst draußen fürs PoC
+### Deliberately out for the PoC
 
-- Performance-Benchmarks
-- Browser-UI-Tests des Editors (manuell)
-- Cross-Platform-Install-Tests (macOS-first; Linux/Windows post-PoC, mit Container-Test als Linux-Stellvertreter)
+- Performance benchmarks
+- Browser-UI tests of the editor (manual)
+- Cross-platform install tests (macOS-first; Linux/Windows post-PoC, with the container test as a Linux proxy)
 
-## 11. Akzeptanzkriterien
+## 11. Acceptance criteria
 
-Damit das PoC als "fertig" zählt, muss Folgendes durchlaufen:
+For the PoC to count as "done", the following must run end-to-end:
 
-1. **Install via Claude Code:** Frische Maschine, Install-Prompt → Wizard öffnen → Key eingeben → Tools sind verfügbar, ohne Client-Restart.
-2. **Install via OpenClaw (in Docker):** Selbes Szenario; Container-Voraussetzungen (Port-Mappings) dokumentiert; ggf. CE.SDK-Node-Dependencies während Implementierung dokumentiert.
-3. **Workflow:** `cesdk_create_template` → Edit-URL im Browser öffnen → Editor lädt, Variable benennen, statisches Logo platzieren, Hintergrund-Variable markieren, speichern → `cesdk_generate_image` mit Text-Werten + Background-Prompt → Bild erscheint im Chat + Datei liegt unter `~/.cesdk-mcp/renders/`.
-4. **Re-Konfig:** `cesdk_open_settings` öffnet Wizard erneut, Key kann geändert werden.
-5. **Sicherheit:** In keinem Tool-Output und in keinem Log erscheint der Lizenz-Key.
+1. **Install via Claude Code:** fresh machine, install prompt → open wizard → enter key → tools are available, no client restart.
+2. **Install via OpenClaw (in Docker):** same scenario; container prerequisites (port mappings) documented; CE.SDK-Node dependencies documented during implementation if needed.
+3. **Workflow:** `cesdk_create_template` → open edit URL in browser → editor loads, name a variable, place a static logo, mark a background variable, save → `cesdk_generate_image` with text values + background prompt → image appears in chat + file lands under `~/.cesdk-mcp/renders/`.
+4. **Reconfig:** `cesdk_open_settings` re-opens the wizard, the key can be changed.
+5. **Security:** the license key appears in no tool output and in no log.
 
-## 12. Offene Punkte (Implementation-Risks)
+## 12. Open items (implementation risks)
 
-- **Endgültiger npm-Paketname** — die Spec verwendet `@your/cesdk-mcp` als Platzhalter. Wahl des Scope/Namens steht zu Beginn der Implementierung an (z. B. `@imgly/cesdk-mcp`, sofern abgestimmt mit IMG.LY).
-- **CE.SDK-Node-System-Dependencies in Linux/Container** (siehe Sektion 8). Während Implementierung zu klären, ggf. Dockerfile-Recipe in Doku ergänzen.
-- **OpenClaw-MCP-Config-Write-Pfad** — Wo genau registrieren wir den MCP-Server in OpenClaw? Während Implementierung verifizieren (Docs unklar).
-- **CE.SDK-API-Genauigkeit** — verifiziert gegen `@cesdk/node` 1.74.0 (2026-05-08): Text-Variablen via `engine.variable.findAll/setString`; Image-Slots via `block.findAllPlaceholders/findByName/getName/getFill` + `setString(fill, "fill/image/imageFileURI", url)`. Pollinations-URL wird direkt von der Engine resolved (kein Pre-Fetch + Asset-Round-Trip nötig). Wird im Smoke-Test (Task 22) endgültig bestätigt.
+- **Final npm package name** — the spec uses `@your/cesdk-mcp` as a placeholder. Choosing the scope/name is up at the start of implementation (e.g. `@imgly/cesdk-mcp`, if coordinated with IMG.LY).
+- **CE.SDK-Node system dependencies on Linux/container** (see Section 8). To be clarified during implementation; add a Dockerfile recipe to the docs if needed.
+- **OpenClaw MCP-config write path** — where exactly do we register the MCP server in OpenClaw? Verify during implementation (docs unclear).
+- **CE.SDK API accuracy** — verified against `@cesdk/node` 1.74.0 (2026-05-08): text variables via `engine.variable.findAll/setString`; image slots via `block.findAllPlaceholders/findByName/getName/getFill` + `setString(fill, "fill/image/imageFileURI", url)`. The Pollinations URL is resolved directly by the engine (no pre-fetch + asset round-trip required). Will be confirmed in the smoke test (Task 22).
