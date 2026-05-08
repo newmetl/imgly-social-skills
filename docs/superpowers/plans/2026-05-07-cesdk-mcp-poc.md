@@ -2934,8 +2934,8 @@ async function main() {
     // Headline text block bound to {{headline}} via the text-variable system.
     const headline = engine.block.create("text");
     engine.block.setString(headline, "text/text", "{{headline}}");
-    engine.block.setFloat(headline, "x", 64);
-    engine.block.setFloat(headline, "y", 480);
+    engine.block.setFloat(headline, "position/x", 64);
+    engine.block.setFloat(headline, "position/y", 480);
     engine.block.setFloat(headline, "width", 952);
     engine.block.setFloat(headline, "height", 200);
     engine.block.appendChild(page, headline);
@@ -2957,7 +2957,7 @@ main().catch((e) => {
 });
 ```
 
-> **API verified against `@cesdk/node` 1.74.0:** `scene.create(layout?, {page:{size,color?}})` (sync, returns DesignBlockId; **must pass page options or no current page exists** — found at runtime 2026-05-08), `block.create("graphic"|"text")`, `createShape("rect")`+`setShape`, `createFill("image")`+`setFill`, `setFloat(id, "width"|"height"|"x"|"y", n)`, `setName`, `setPlaceholderEnabled`, `setString(textBlock, "text/text", value)`, `appendChild`, `variable.setString` (the only way to register a text variable — VariableAPI has no `create` and no concept of `boundBlock`; it's text-only). Image slots are surfaced via `block.findAllPlaceholders()` + `block.getName()`, matching what `template-service.ts:readVariables` and `render-service.ts` already consume.
+> **API verified against `@cesdk/node` 1.74.0:** `scene.create(layout?, {page:{size,color?}})` (sync, returns DesignBlockId; **must pass page options or no current page exists** — found at runtime 2026-05-08), `block.create("graphic"|"text")`, `createShape("rect")`+`setShape`, `createFill("image")`+`setFill`, `setFloat(id, prop, n)` where prop is `"width"`/`"height"` (top-level) but `"position/x"`/`"position/y"` (namespaced — bare `"x"`/`"y"` don't exist; engine prints the full property list on error), `setName`, `setPlaceholderEnabled`, `setString(textBlock, "text/text", value)`, `appendChild`, `variable.setString` (the only way to register a text variable — VariableAPI has no `create` and no concept of `boundBlock`; it's text-only). Image slots are surfaced via `block.findAllPlaceholders()` + `block.getName()`, matching what `template-service.ts:readVariables` and `render-service.ts` already consume.
 
 - [ ] **Step 2: Run the script**
 
