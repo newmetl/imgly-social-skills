@@ -2230,17 +2230,23 @@ git commit -m "feat(server): start HTTP alongside MCP stdio in entry point"
 
 - [ ] **Step 1: Create vite.config.ts**
 
+`vite.config.ts` is loaded as ESM (package.json `"type": "module"`), so `__dirname` is undefined.
+Use `import.meta.url` + `fileURLToPath` instead.
+
 ```ts
 import { defineConfig } from "vite";
-import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  root: "src/editor",
+  root: resolve(here, "src/editor"),
   build: {
-    outDir: resolve(__dirname, "dist/editor"),
+    outDir: resolve(here, "dist/editor"),
     emptyOutDir: true,
     rollupOptions: {
-      input: resolve(__dirname, "src/editor/index.html"),
+      input: resolve(here, "src/editor/index.html"),
       output: { entryFileNames: "main.js", assetFileNames: "[name][extname]" },
     },
   },
@@ -2287,18 +2293,22 @@ async function main() {
     return;
   }
 
-  const cesdk = await CreativeEditorSDK.create("#cesdk", { license });
-
-  // Hook save to POST back to the server
-  cesdk.engine.editor.onStateChanged(() => {});
-  cesdk.feature.enable("save", true);
-  cesdk.on("save", async () => {
-    const sceneJson = await cesdk.engine.scene.saveToString();
-    await fetch(`${api}/scene/${id}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: sceneJson,
-    });
+  // Save is wired via the configuration `callbacks.onSave`. The default save
+  // button in the navigation bar invokes this callback with the serialized scene.
+  // (The type def marks `onSave` as @deprecated in favor of customizing
+  //  'ly.img.saveScene.navigationBar' via the Order API; for the PoC the simple
+  //  callback is sufficient and is still documented in starter kits.)
+  const cesdk = await CreativeEditorSDK.create("#cesdk", {
+    license,
+    callbacks: {
+      onSave: async (sceneJson) => {
+        await fetch(`${api}/scene/${id}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: sceneJson,
+        });
+      },
+    },
   });
 
   // Load the current scene
@@ -2315,38 +2325,56 @@ main().catch((e) => {
 });
 ```
 
-> **API verification reminder:** `CreativeEditorSDK.create`, `cesdk.on("save", ...)`, `cesdk.feature.enable`, `cesdk.engine.scene.saveToString/loadFromString` — verify against current docs. Replace `cesdk.on("save"...)` with the actual save callback configuration name if different.
+> **API verified against `@cesdk/cesdk-js` 1.74.0:** `CreativeEditorSDK.create`, `Configuration.callbacks.onSave: (s: string) => void | Promise<void>`, `cesdk.engine.scene.saveToString/loadFromString`. The earlier draft had `cesdk.on("save", ...)` and `cesdk.feature.enable("save", true)` — neither exists in the public API; corrected before implementation.
 
 - [ ] **Step 4: Create src/editor/templates-dock.ts**
 
+The custom-component pattern from the official "Dock" doc:
+1. `cesdk.ui.registerComponent(id, ({ builder }) => builder.Button(...))` — defines the component.
+2. `cesdk.ui.insertOrderComponent({ in: 'ly.img.dock', position: 'end' }, [...])` — inserts it
+    into the existing dock order without replacing the defaults.
+
 ```ts
-export function registerTemplatesDock(cesdk: any, apiBase: string): void {
-  cesdk.ui.unstable_registerComponent("ly.img.cesdk-mcp.templatesButton", () => {
-    return {
-      type: "Button",
+import type CreativeEditorSDK from "@cesdk/cesdk-js";
+
+type TemplateInfo = { id: string; name: string; editUrl: string };
+
+export function registerTemplatesDock(cesdk: CreativeEditorSDK, apiBase: string): void {
+  cesdk.ui.registerComponent("cesdk-mcp.templates-button", ({ builder }) => {
+    builder.Button("templates", {
       label: "Templates",
       icon: "@imgly/Library",
       onClick: async () => {
-        const list = await fetch(`${apiBase}/api/templates`).then((r) => r.json());
+        const list: TemplateInfo[] = await fetch(`${apiBase}/api/templates`).then((r) =>
+          r.json(),
+        );
+        if (list.length === 0) {
+          window.alert("Keine Templates vorhanden.");
+          return;
+        }
         const choice = window.prompt(
-          "Templates:\n" + list.map((t: any, i: number) => `${i + 1}. ${t.name} (${t.id})`).join("\n") + "\n\nNummer eingeben:",
+          "Templates:\n" +
+            list.map((t, i) => `${i + 1}. ${t.name} (${t.id})`).join("\n") +
+            "\n\nNummer eingeben:",
         );
         if (!choice) return;
         const idx = Number(choice) - 1;
-        if (Number.isFinite(idx) && list[idx]) {
-          window.location.href = list[idx].editUrl;
+        const target = list[idx];
+        if (Number.isFinite(idx) && target) {
+          window.location.href = target.editUrl;
         }
       },
-    };
+    });
   });
-  cesdk.ui.unstable_setDockOrder([
-    "ly.img.cesdk-mcp.templatesButton",
-    ...cesdk.ui.unstable_getDockOrder(),
+
+  cesdk.ui.insertOrderComponent({ in: "ly.img.dock", position: "end" }, [
+    "ly.img.spacer",
+    "cesdk-mcp.templates-button",
   ]);
 }
 ```
 
-> **API verification reminder:** `cesdk.ui.unstable_registerComponent` and `unstable_setDockOrder` — these are CE.SDK extension points. Exact names/shapes in current SDK must be verified at implementation time.
+> **API verified against `@cesdk/cesdk-js` 1.74.0:** `cesdk.ui.registerComponent(id, ({ builder }) => builder.Button(localId, opts))` and `cesdk.ui.insertOrderComponent({ in, position }, [...])` are the stable replacements for the earlier draft's `unstable_registerComponent / unstable_setDockOrder / unstable_getDockOrder` (none of which exist in the public API).
 
 - [ ] **Step 5: Build the editor bundle**
 
@@ -3377,7 +3405,7 @@ These remain implementation-time investigations:
 - **CE.SDK-Node Linux/Container deps** — verify in Task 23, update Dockerfile recipe.
 - **OpenClaw MCP registration path** — verify in Task 21.
 - **Exact CE.SDK API names** — verified against `@cesdk/node` 1.74.0 (2026-05-08, before Task 11): Tasks 10/11/17 use `variable.findAll/setString` (text-only), `block.findAllPlaceholders/findByName/getName/getFill/getFrameWidth/getFrameHeight/setString/setMetadata/getMetadata/export({mimeType})`, `scene.loadFromString/saveToString/getCurrentPage`. No `variable.getType/setImage`/`getBoundBlock` exist — image fills set via `block.setString(fill, "fill/image/imageFileURI", url)`. Re-confirm at Task 19 (real base-template export) and Task 22 (smoke test).
-- **`@cesdk/cesdk-js` extension API** — `cesdk.ui.unstable_*` may be renamed/stable; adjust Task 15.
+- **`@cesdk/cesdk-js` extension API** — verified against 1.74.0 before Task 15: stable methods `cesdk.ui.registerComponent`, `cesdk.ui.insertOrderComponent`, `cesdk.ui.setComponentOrder`. The previously assumed `unstable_*` variants do not exist. Save flow uses `Configuration.callbacks.onSave` (still functional, marked `@deprecated` in favor of NavigationBar Order API customization — acceptable for PoC).
 - **Final npm package scope/name** — currently `@your/cesdk-mcp` placeholder.
 
 ---
